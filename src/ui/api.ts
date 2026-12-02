@@ -18,6 +18,13 @@ export const api = {
   diff: () => send<string>("diff"),
   edit: (edit: EditRequest) =>
     send<EditResult>("edit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(edit) }),
+  images: () => send<string[]>("images"),
+  edits: (file: string, hash: string, changes: EditBody[]) =>
+    send<EditResult>("edits", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ file, hash, changes }),
+    }),
   undo: () => send<EditResult | null>("undo", { method: "POST" }),
 };
 

@@ -1,6 +1,6 @@
 import { extname } from "node:path";
 import type { HTMLBundle } from "bun";
-import { Site, type Edit } from "./core/site.ts";
+import { Site, type Change, type Edit } from "./core/site.ts";
 import { SourceError, annotate } from "./core/source.ts";
 
 export type ServerOptions = {
@@ -23,6 +23,13 @@ export function startServer({ site, port, shell, inject, assets = {} }: ServerOp
     "/__pinedan/api/diff": { GET: async () => new Response(await site.diff()) },
     "/__pinedan/api/edit": {
       POST: async (req) => site.apply((await req.json()) as Edit).then((result) => Response.json(result), failure),
+    },
+    "/__pinedan/api/images": { GET: async () => Response.json(await site.images()) },
+    "/__pinedan/api/edits": {
+      POST: async (req) => {
+        const { file, hash, changes } = (await req.json()) as { file: string; hash: string; changes: Change[] };
+        return site.applyAll(file, hash, changes).then((result) => Response.json(result), failure);
+      },
     },
     "/__pinedan/api/undo": {
       POST: () => site.undo().then((result) => Response.json(result), failure),
