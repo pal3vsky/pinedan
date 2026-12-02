@@ -2,20 +2,19 @@
 
 A visual editor for danielfreder.com. Research and planning phase; see [docs/research](docs/research) and the [issues](https://github.com/pal3vsky/pinedan/issues).
 
-## Prototype: iframe-inline
+## Prototype: overlay
 
-Editor shell at `/__pinedan/` with the site in a same-origin iframe. Click any block of text to edit it in place; Enter or clicking away saves, Escape cancels. Saves splice only the changed characters into the real file (parse5 source offsets + magic-string), so `git diff` shows just your edit.
+No editor shell and no iframe. Dan browses the real site at `http://localhost:8100/`, and every page gets a small floating toolbar (vanilla TS in a shadow root, built with `Bun.build` at startup and injected before `</body>`).
 
-- Edit / Browse: Browse lets links work so you can move between pages
-- Desktop / Phone: resizes the iframe
-- Undo (Cmd+Z outside a text edit): reverts the last save
-- Changes: live `git diff` of the site
+- **Edit / Editing** (Cmd+E): while on, click any block of text to edit it in place. Enter or clicking away saves, Escape cancels. While off, the site behaves normally and links work. The state is remembered across pages for the session.
+- **Undo** (Cmd+Z outside a text edit): reverts the last save and jumps to that page
+- **Changes**: a drawer with the live `git diff`
 
-Only text can change: edits that add or remove markup (Enter, deleting across a line break) are refused and reverted.
+Only text can change; edits that add or remove markup are refused and reverted. Saves splice only the changed characters into the real file.
 
 ```sh
 bun install
-bun src/cli.ts ../danielfreder.com/site    # opens http://localhost:8100/__pinedan/
+bun src/cli.ts ../danielfreder.com/site    # opens http://localhost:8100/
 bun test
 ```
 
