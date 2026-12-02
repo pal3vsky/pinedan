@@ -1,0 +1,152 @@
+import { api, fileOf, type EditBody } from "./api.ts";
+
+export type EditingEvents = {
+  onSaved: (message: string) => void;
+  onError: (message: string) => void;
+  onSelect?: (element: HTMLElement | null) => void;
+};
+
+export type Editing = {
+  setEnabled: (enabled: boolean) => void;
+  save: (edit: EditBody) => Promise<boolean>;
+  detach: () => void;
+};
+
+const style = `
+[data-pd-hover]{outline:2px dashed #3b82f6!important;outline-offset:2px;cursor:text}
+[data-pd-editing]{outline:2px solid #3b82f6!important;outline-offset:2px;cursor:text}
+[data-pd-selected]{outline:2px solid #f59e0b!important;outline-offset:2px}
+`;
+
+export function textsOf(element: Element): string[] {
+  const walker = element.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  const texts: string[] = [];
+  while (walker.nextNode()) texts.push(walker.currentNode.nodeValue ?? "");
+  return texts;
+}
+
+function editableBlock(target: EventTarget | null): HTMLElement | null {
+  let element = (target as Node | null)?.nodeType === Node.ELEMENT_NODE ? (target as Element) : null;
+  while (element && element.tagName !== "BODY") {
+    const view = element.ownerDocument.defaultView!;
+    if (element.hasAttribute("data-pd") && view.getComputedStyle(element).display !== "inline" && element.textContent?.trim())
+      return element as HTMLElement;
+    element = element.parentElement;
+  }
+  return null;
+}
+
+export function attachEditing(document: Document, events: EditingEvents): Editing {
+  const sheet = document.createElement("style");
+  sheet.setAttribute("data-pinedan", "");
+  sheet.textContent = style;
+  document.head.append(sheet);
+
+  let enabled = true;
+  let hovered: HTMLElement | null = null;
+  let editing: { element: HTMLElement; original: string[]; html: string } | null = null;
+
+  const save = async (edit: EditBody) => {
+    const root = document.documentElement;
+    try {
+      const result = await api.edit({ ...edit, file: fileOf(document.location), hash: root.dataset.pdHash! });
+      root.dataset.pdHash = result.hash;
+      events.onSaved("Saved");
+      return true;
+    } catch (error) {
+      events.onError((error as Error).message);
+      return false;
+    }
+  };
+
+  const setHover = (element: HTMLElement | null) => {
+    hovered?.removeAttribute("data-pd-hover");
+    hovered = element;
+    if (element && element !== editing?.element) element.setAttribute("data-pd-hover", "");
+  };
+
+  const finish = async (keep: boolean) => {
+    if (!editing) return;
+    const { element, original, html } = editing;
+    editing = null;
+    element.removeAttribute("contenteditable");
+    element.removeAttribute("data-pd-editing");
+    const texts = textsOf(element);
+    const revert = () => (element.innerHTML = html);
+    if (!keep) return revert();
+    if (texts.length !== original.length) {
+      revert();
+      return events.onError("Only text can change here for now. Your edit was undone.");
+    }
+    if (texts.every((text, index) => text === original[index])) return;
+    if (!(await save({ kind: "texts", id: Number(element.dataset.pd), texts }))) revert();
+  };
+
+  const begin = (element: HTMLElement, x: number, y: number) => {
+    setHover(null);
+    editing = { element, original: textsOf(element), html: element.innerHTML };
+    element.setAttribute("contenteditable", "true");
+    element.setAttribute("data-pd-editing", "");
+    element.focus();
+    const caret = document.caretPositionFromPoint?.(x, y);
+    if (caret) document.getSelection()?.collapse(caret.offsetNode, caret.offset);
+  };
+
+  const listeners: [string, (event: any) => void][] = [
+    ["mouseover", (event: MouseEvent) => enabled && setHover(editableBlock(event.target))],
+    ["mouseout", () => setHover(null)],
+    [
+      "click",
+      (event: MouseEvent) => {
+        if (!enabled) return;
+        event.preventDefault();
+        const block = editableBlock(event.target);
+        if (block && block === editing?.element) return;
+        void finish(true);
+        if (block) begin(block, event.clientX, event.clientY);
+        events.onSelect?.(block);
+      },
+    ],
+    [
+      "keydown",
+      (event: KeyboardEvent) => {
+        if (!editing) return;
+        if (event.key === "Escape") {
+          event.preventDefault();
+          const element = editing.element;
+          void finish(false);
+          element.blur();
+        } else if (event.key === "Enter") {
+          event.preventDefault();
+          editing.element.blur();
+        }
+      },
+    ],
+    ["focusout", (event: FocusEvent) => event.target === editing?.element && void finish(true)],
+    [
+      "paste",
+      (event: ClipboardEvent) => {
+        if (!editing) return;
+        event.preventDefault();
+        document.execCommand("insertText", false, event.clipboardData?.getData("text/plain").replace(/\s*\n\s*/g, " ") ?? "");
+      },
+    ],
+    ["drop", (event: DragEvent) => editing && event.preventDefault()],
+  ];
+  for (const [type, listener] of listeners) document.addEventListener(type, listener, true);
+
+  return {
+    setEnabled(next) {
+      enabled = next;
+      if (!next) {
+        setHover(null);
+        void finish(true);
+      }
+    },
+    save,
+    detach() {
+      for (const [type, listener] of listeners) document.removeEventListener(type, listener, true);
+      sheet.remove();
+    },
+  };
+}
