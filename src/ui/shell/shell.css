@@ -27,8 +27,8 @@
 html, body, #app { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--text); }
 
-.app { display: grid; grid-template-rows: auto 1fr; grid-template-columns: 1fr; height: 100%; }
-.app.with-diff { grid-template-columns: 1fr minmax(320px, 36%); }
+.app { display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: 1fr 340px; height: 100%; }
+.app.with-diff { grid-template-columns: 1fr 340px minmax(320px, 30%); }
 
 .bar {
   grid-column: 1 / -1;
@@ -86,3 +86,30 @@ iframe.phone { width: 390px; }
   border-radius: 8px;
 }
 .toast.error { background: #dc2626; color: white; }
+
+.panel { overflow: auto; background: var(--panel); border-left: 1px solid var(--line); padding: 12px 14px; }
+.panel .empty { color: var(--muted); }
+.panel-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.panel-head strong { font-size: 16px; }
+.panel section { border-top: 1px solid var(--line); padding: 10px 0; }
+.panel h3 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.field input, .field textarea, .picker input {
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 8px;
+  width: 100%;
+  resize: vertical;
+}
+.field input:focus, .field textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.hint { color: var(--muted); font-size: 12px; }
+.chips { display: flex; gap: 4px; }
+.chip { font: 11px ui-monospace, Menlo, monospace; background: var(--line); border-radius: 4px; padding: 0 5px; }
+.preview { width: 100%; max-height: 180px; object-fit: contain; background: var(--bg); border-radius: 6px; margin-bottom: 8px; }
+.picker { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.thumb { padding: 0; aspect-ratio: 1; overflow: hidden; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }

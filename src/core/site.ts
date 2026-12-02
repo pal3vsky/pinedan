@@ -1,11 +1,19 @@
 import { join, normalize, relative, resolve } from "node:path";
 import { SourceError, editAttribute, editTexts, hashSource } from "./source.ts";
 
-export type Edit =
-  | { kind: "texts"; file: string; hash: string; id: number; texts: string[] }
-  | { kind: "attribute"; file: string; hash: string; id: number; name: string; value: string | null };
+export type Edit = Change & { file: string; hash: string };
 
 export type EditResult = { file: string; hash: string };
+
+export type Change =
+  | { kind: "texts"; id: number; texts: string[] }
+  | { kind: "attribute"; id: number; name: string; value: string | null };
+
+function applyChange(html: string, change: Change): string {
+  return change.kind === "texts"
+    ? editTexts(html, change.id, change.texts)
+    : editAttribute(html, change.id, change.name, change.value);
+}
 
 export class Site {
   readonly root: string;
@@ -27,23 +35,33 @@ export class Site {
     return handle.text();
   }
 
-  async pages(): Promise<string[]> {
-    const pages = await Array.fromAsync(new Bun.Glob("**/*.html").scan({ cwd: this.root }));
-    return pages.filter((page) => !page.split("/").some((part) => part.startsWith(".") || part === "node_modules")).sort();
+  private async list(pattern: string): Promise<string[]> {
+    const files = await Array.fromAsync(new Bun.Glob(pattern).scan({ cwd: this.root }));
+    return files.filter((file) => !file.split("/").some((part) => part.startsWith(".") || part === "node_modules")).sort();
   }
 
-  async apply(edit: Edit): Promise<EditResult> {
-    const before = await this.read(edit.file);
-    if (hashSource(before) !== edit.hash) throw new SourceError("file changed on disk, reload the page");
-    const after =
-      edit.kind === "texts"
-        ? editTexts(before, edit.id, edit.texts)
-        : editAttribute(before, edit.id, edit.name, edit.value);
+  pages(): Promise<string[]> {
+    return this.list("**/*.html");
+  }
+
+  images(): Promise<string[]> {
+    return this.list("**/*.{jpg,jpeg,png,gif,webp,avif,svg}");
+  }
+
+  apply(edit: Edit): Promise<EditResult> {
+    const { file, hash, ...change } = edit;
+    return this.applyAll(file, hash, [change as Change]);
+  }
+
+  async applyAll(file: string, hash: string, changes: Change[]): Promise<EditResult> {
+    const before = await this.read(file);
+    if (hashSource(before) !== hash) throw new SourceError("file changed on disk, reload the page");
+    const after = changes.reduce(applyChange, before);
     if (after !== before) {
-      await Bun.write(this.resolve(edit.file), after);
-      this.history.push({ file: edit.file, before, after });
+      await Bun.write(this.resolve(file), after);
+      this.history.push({ file, before, after });
     }
-    return { file: edit.file, hash: hashSource(after) };
+    return { file, hash: hashSource(after) };
   }
 
   async undo(): Promise<EditResult | null> {
