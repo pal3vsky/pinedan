@@ -1,14 +1,18 @@
+import { addPage, deletePage } from "../core/pages.ts";
 import type { Site } from "../core/site.ts";
 import { SourceError } from "../core/source.ts";
 import { addTab, readTabs, removeTab, renamePage, renameTab, reorderTabs, syncTabs, type Files, type TabsChange } from "../core/tabs.ts";
 
-export type TabsOp =
+export type TabsOp = (
   | { op: "add"; label: string; href: string; template: string; at?: number }
   | { op: "rename"; href: string; label: string }
   | { op: "reorder"; hrefs: string[] }
   | { op: "remove"; href: string; deleteFile?: boolean }
   | { op: "renamePage"; from: string; to: string }
-  | { op: "sync" };
+  | { op: "sync" }
+  | { op: "page"; path: string; template: string; base?: string }
+  | { op: "deletePage"; path: string }
+) & { dryRun?: boolean };
 
 export function applyTabsOp(files: Files, op: TabsOp): TabsChange {
   switch (op.op) {
@@ -24,6 +28,10 @@ export function applyTabsOp(files: Files, op: TabsOp): TabsChange {
       return renamePage(files, op.from, op.to);
     case "sync":
       return syncTabs(files);
+    case "page":
+      return addPage(files, op);
+    case "deletePage":
+      return deletePage(files, op.path);
     default:
       throw new SourceError(`unknown tabs op: ${(op as { op: unknown }).op}`);
   }
@@ -47,6 +55,7 @@ export function routes(site: Site): Record<string, Partial<Record<"GET" | "POST"
         try {
           const op = (await req.json()) as TabsOp;
           const change = applyTabsOp(await readPages(site), op);
+          if (op.dryRun) return Response.json({ changed: Object.keys(change.files), deleted: change.deleted, inbound: change.inbound });
           const files: Record<string, string | null> = { ...change.files, ...Object.fromEntries(change.deleted.map((path) => [path, null])) };
           for (const path of Object.keys(files)) site.resolve(path);
           await site.commit(Object.keys(change.files)[0] ?? change.deleted[0] ?? "index.html", files);

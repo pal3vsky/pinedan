@@ -154,7 +154,7 @@ function blankItem(legacy: boolean): { source: string; nav: Nav; item: Item } {
   return { source, nav, item: nav.items[0]! };
 }
 
-function syncPage(html: string, page: string, tabs: Tab[], base = page): string {
+export function syncPage(html: string, page: string, tabs: Tab[], base = page): string {
   const nav = findNav(html, base);
   if (!nav) return html;
   const container = nav.container.sourceCodeLocation!;
@@ -214,7 +214,7 @@ function withNav(template: string, page: string, tabs: Tab[], files: Files, refe
   return syncPage(template.slice(0, at) + block + template.slice(at), page, tabs, reference);
 }
 
-function checkPage(href: string): void {
+export function checkPage(href: string): void {
   if (!href.endsWith(".html") || href.startsWith("/") || href.split("/").some((part) => part === ".." || part === "." || part === "")) {
     throw new SourceError(`not a page path: ${href}`);
   }
@@ -261,7 +261,7 @@ export function syncTabs(files: Files): TabsChange {
 
 type Located = { element: Element; name: string; value: string };
 
-function linksIn(html: string): Located[] {
+export function linksIn(html: string): Located[] {
   return locatedElements(html).flatMap((element) =>
     ["href", "src"].flatMap((name) => {
       const value = attribute(element, name);
@@ -270,15 +270,20 @@ function linksIn(html: string): Located[] {
   );
 }
 
+export function inboundTo(files: Files, href: string): Link[] {
+  const inbound: Link[] = [];
+  for (const [page, html] of Object.entries(files)) {
+    if (page === href) continue;
+    for (const { value } of linksIn(html)) if (resolveLink(page, value)?.target === href) inbound.push({ page, href: value });
+  }
+  return inbound;
+}
+
 export function removeTab(files: Files, href: string, options: { deleteFile?: boolean } = {}): TabsChange {
   const { tabs } = readTabs(files);
   requireTab(tabs, href);
   const changed = syncAll(files, tabs.filter((tab) => tab.href !== href));
-  const inbound: Link[] = [];
-  for (const [page, html] of Object.entries({ ...files, ...changed })) {
-    if (page === href) continue;
-    for (const { value } of linksIn(html)) if (resolveLink(page, value)?.target === href) inbound.push({ page, href: value });
-  }
+  const inbound = inboundTo({ ...files, ...changed }, href);
   if (!options.deleteFile) return change(changed, [], inbound);
   delete changed[href];
   return change(changed, href in files ? [href] : [], inbound);

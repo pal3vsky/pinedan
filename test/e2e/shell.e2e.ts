@@ -122,7 +122,7 @@ try {
   await page.keyboard.press("End");
   await page.keyboard.type(" edited");
   await page.keyboard.press("Enter");
-  await page.locator(".badge").waitFor();
+  await page.locator('button[aria-label="Changes"] .badge').waitFor();
   check((await Bun.file(join(root, "bio--contact.html")).text()).includes(" edited"), "inline edit saves to the file");
   check(await edited.evaluate((element) => element.hasAttribute("data-pd-selected")), "selection survives saving an edit");
   await page.keyboard.press("Control+k");
@@ -132,7 +132,7 @@ try {
   await page.locator(".diff .add").first().waitFor();
   await shot("09-dark-diff");
   await page.keyboard.press("Control+z");
-  await page.locator(".badge").waitFor({ state: "detached" });
+  await page.locator('button[aria-label="Changes"] .badge').waitFor({ state: "detached" });
   check(!(await Bun.file(join(root, "bio--contact.html")).text()).includes(" edited"), "Ctrl+Z outside an edit undoes the save");
 
   await page.keyboard.press("e");

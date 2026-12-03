@@ -7,6 +7,12 @@ import { registerCommand, runCommand } from "../commands.ts";
 import { devices, fitDevice, fitLabel, type Device } from "../devices.ts";
 import { formatKeys, isTyping, keyCommand } from "../keymap.ts";
 import { ancestry, crumbLabel, select, selectParent, selected } from "../selection.ts";
+import { connectHost } from "../host.ts";
+import { attachMedia, guardShellDrops, handlePaste, setBrowsing } from "../media/frame.ts";
+import { Inspector } from "../media/inspector.tsx";
+import { MediaButton, MediaLayer } from "../media/media.tsx";
+import { TabsButton, loadTabs } from "../pages/tabs.tsx";
+import { PublishButton, refreshPublishSoon, startPublishPolling } from "../publish/publish.tsx";
 import { Icon } from "./icon.tsx";
 import { Palette, mac, togglePalette } from "./palette.tsx";
 
@@ -32,6 +38,7 @@ const deviceIcons: Record<string, IconNode> = {
 let frame: HTMLIFrameElement | null = null;
 let editing: Editing | null = null;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
+let keepScroll: { file: string; y: number } | null = null;
 
 const stageObserver = new ResizeObserver(([entry]) => {
   const box = entry!.contentRect;
@@ -49,7 +56,12 @@ function say(text: string, error = false) {
 }
 
 async function refreshDiff() {
+  refreshPublishSoon();
   diff.value = await api.diff().catch(() => "");
+}
+
+async function refreshPages() {
+  pages.value = await api.pages();
 }
 
 function openPage(next: string) {
@@ -59,7 +71,9 @@ function openPage(next: string) {
 }
 
 function reloadPage() {
-  frame?.contentWindow?.location.reload();
+  const view = frame?.contentWindow;
+  if (view) keepScroll = { file: page.value, y: view.scrollY };
+  view?.location.reload();
 }
 
 function frameLoaded() {
@@ -78,13 +92,31 @@ function frameLoaded() {
     onSelect: select,
   });
   editing.setEnabled(mode.value === "edit");
+  attachMedia(document);
+  setBrowsing(document, mode.value === "browse");
+  if (keepScroll?.file === file) document.defaultView?.scrollTo(0, keepScroll.y);
+  keepScroll = null;
   select(keep && mode.value === "edit" ? document.querySelector<HTMLElement>(`[data-pd="${keep}"]`) : null);
   document.addEventListener("keydown", hotkey);
+addEventListener("paste", handlePaste);
+guardShellDrops(window);
+connectHost({
+  page,
+  pages,
+  editMode: () => mode.peek() === "edit",
+  frame: () => frame,
+  say,
+  openPage,
+  reloadPage,
+  refreshPages,
+  changed: () => void refreshDiff(),
+});
 }
 
 function setMode(next: Mode) {
   mode.value = next;
   editing?.setEnabled(next === "edit");
+  setBrowsing(frame?.contentDocument ?? null, next === "browse");
   if (next === "browse") select(null);
 }
 
@@ -96,6 +128,7 @@ async function undo() {
     if (result.file === page.value) reloadPage();
     else openPage(result.file);
     void refreshDiff();
+    void loadTabs();
   } catch (error) {
     say((error as Error).message, true);
   }
@@ -137,6 +170,7 @@ function Toolbar() {
           </select>
           <Icon node={ChevronDown} size={14} />
         </label>
+        <TabsButton />
         <div class="group">
           <IconButton icon={Pencil} label="Edit" keys="E" on={mode.value === "edit"} onClick={() => setMode("edit")} />
           <IconButton icon={MousePointer2} label="Browse" keys="E" on={mode.value === "browse"} onClick={() => setMode("browse")} />
@@ -154,9 +188,11 @@ function Toolbar() {
         ))}
       </div>
       <div class="bar-right">
+        <MediaButton />
         <IconButton icon={Undo2} label="Undo" keys="Mod+Z" onClick={undo} />
         <IconButton icon={GitCompare} label="Changes" on={showDiff.value} badge={files.length} onClick={() => (showDiff.value = !showDiff.value)} />
         <IconButton icon={CommandIcon} label="Commands" keys="Mod+K" onClick={() => togglePalette()} />
+        <PublishButton />
       </div>
     </header>
   );
@@ -218,6 +254,8 @@ function App() {
           {diff.value ? diff.value.split("\n").map((line) => <DiffLine line={line} />) : <p class="empty">No changes since the last commit.</p>}
         </aside>
       )}
+      <Inspector />
+      <MediaLayer />
       <Palette />
       {toast.value && <div class={`toast ${toast.value.error ? "error" : ""}`}>{toast.value.text}</div>}
     </div>
@@ -258,5 +296,7 @@ effect(() => {
 addEventListener("keydown", hotkey);
 
 render(<App />, document.getElementById("app")!);
-pages.value = await api.pages();
+await refreshPages();
 void refreshDiff();
+void loadTabs();
+startPublishPolling();
