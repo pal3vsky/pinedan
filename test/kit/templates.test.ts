@@ -10,12 +10,16 @@ import {
   image,
   indent,
   linkEmbed,
+  favicon,
+  kitSource,
   page,
+  pager,
   siteCssPath,
   siteJsPath,
   spacer,
   tabs,
   text,
+  themeCss,
 } from "../../src/kit/templates.ts";
 import { showcase, showcaseShort } from "./fixtures/showcase.ts";
 
@@ -45,6 +49,10 @@ describe("templates.ts", () => {
 
     it("adds data-align when given", () => {
       expect(text("<p>x</p>", "right")).toBe(`<div data-block="text" data-align="right"><p>x</p></div>`);
+    });
+
+    it("adds a muted tone after the alignment", () => {
+      expect(text("<p>2022</p>", undefined, "muted")).toBe(`<div data-block="text" data-tone="muted"><p>2022</p></div>`);
     });
   });
 
@@ -128,6 +136,12 @@ describe("templates.ts", () => {
       expect(grid({ cols: 3, cells: [], ratio: "4/3" })).toBe(`<div data-block="grid" data-cols="3" style="--cell-ratio: 4/3"></div>`);
     });
 
+    it("writes custom column widths and keeps the row on phones", () => {
+      expect(grid({ cols: 2, cells: [], ratio: "4/3", columns: "3fr 2fr", stack: "never" })).toBe(
+        `<div data-block="grid" data-cols="2" data-stack="never" style="--cell-ratio: 4/3; --columns: 3fr 2fr"></div>`,
+      );
+    });
+
     it("indents multi-line embeds inside cells", () => {
       const html = grid({ cols: 1, cells: [cell([embed({ url: "u", src: "s", title: "t" })])] });
       expect(html.split("\n").map((line) => line.match(/^ */)![0].length)).toEqual([0, 2, 4, 6, 4, 2, 0]);
@@ -152,6 +166,28 @@ describe("templates.ts", () => {
           `</nav>`,
         ].join("\n"),
       );
+    });
+  });
+
+  describe("pager", () => {
+    it("renders a two-cell row that never stacks, next aligned right", () => {
+      expect(pager({ prev: { href: "a.html", label: "A & B" }, next: { href: "c.html", label: "C" } })).toBe(
+        [
+          `<div data-block="grid" data-cols="2" data-stack="never">`,
+          `  <div data-block="cell">`,
+          `    <div data-block="text"><p><a href="a.html">← A &amp; B</a></p></div>`,
+          `  </div>`,
+          `  <div data-block="cell" data-align="right">`,
+          `    <div data-block="text"><p><a href="c.html">C →</a></p></div>`,
+          `  </div>`,
+          `</div>`,
+        ].join("\n"),
+      );
+    });
+
+    it("leaves a missing side as an empty cell", () => {
+      expect(pager({ next: { href: "c.html", label: "C" } })).toContain(`  <div data-block="cell"></div>\n`);
+      expect(pager({ prev: { href: "a.html", label: "A" } })).toContain(`  <div data-block="cell" data-align="right"></div>\n`);
     });
   });
 
@@ -187,6 +223,12 @@ describe("templates.ts", () => {
           `  <div data-inner></div>`,
           `</header>`,
         ].join("\n"),
+      );
+    });
+
+    it("writes a split layout after the role", () => {
+      expect(band({ role: "header", layout: "split", align: "left", inner: [] })).toStartWith(
+        `<header data-block="band" data-role="header" data-layout="split" data-align="left">`,
       );
     });
 
@@ -239,16 +281,73 @@ describe("templates.ts", () => {
     });
   });
 
+  describe("page", () => {
+    it("links the icon, the theme after the kit stylesheet, and a description", () => {
+      const html = page({
+        title: "T",
+        cssHref: "site.css",
+        jsHref: "site.js",
+        themeHref: "theme.css",
+        iconHref: "favicon.svg",
+        description: `a "b"`,
+        header: "<header></header>",
+        main: [],
+      });
+      expect(html).toContain("<main>\n</main>\n</body>");
+      expect(html).toContain(
+        [
+          "<title>T</title>",
+          `<meta name="description" content="a &quot;b&quot;">`,
+          `<link rel="icon" href="favicon.svg" type="image/svg+xml">`,
+          `<link rel="stylesheet" href="site.css">`,
+          `<link rel="stylesheet" href="theme.css">`,
+          `<script src="site.js" defer></script>`,
+        ].join("\n"),
+      );
+    });
+  });
+
+  describe("themeCss", () => {
+    it("redeclares the main tokens on :root", () => {
+      const css = themeCss();
+      expect(css).toStartWith(":root {\n");
+      for (const token of ["--font-body", "--font-heading", "--color-text", "--color-accent", "--max-width", "--measure"])
+        expect(css).toContain(`  ${token}: `);
+      expect(css).toEndWith("}\n");
+    });
+  });
+
+  describe("favicon", () => {
+    it("draws the first letter of the name, escaped", () => {
+      expect(favicon("dan freder")).toContain(`fill="#fff">D</text>`);
+      expect(favicon("<b>")).toContain(`>&lt;</text>`);
+    });
+
+    it("falls back to S for an empty name", () => {
+      expect(favicon("  ")).toContain(">S</text>");
+    });
+  });
+
+  describe("kitSource", () => {
+    it("reads the kit stylesheet and script", async () => {
+      expect(await kitSource("site.css")).toBe(await Bun.file(siteCssPath).text());
+      expect(await kitSource("site.js")).toBe(await Bun.file(siteJsPath).text());
+    });
+  });
+
   describe("blankSite", () => {
-    it("returns an index page, the stylesheet and the script", async () => {
+    it("returns the index page, kit, theme and favicon", async () => {
       const files = await blankSite("Fish & Chips");
-      expect(Object.keys(files).sort()).toEqual(["index.html", "site.css", "site.js"]);
+      expect(Object.keys(files).sort()).toEqual(["favicon.svg", "index.html", "site.css", "site.js", "theme.css"]);
       expect(files["site.css"]).toBe(await Bun.file(siteCssPath).text());
       expect(files["site.js"]).toBe(await Bun.file(siteJsPath).text());
+      expect(files["theme.css"]).toBe(themeCss());
+      expect(files["favicon.svg"]).toBe(favicon("Fish & Chips"));
       expect(files["index.html"]).toContain("<title>Fish &amp; Chips</title>");
+      expect(files["index.html"]).toContain(`<link rel="icon" href="favicon.svg" type="image/svg+xml">\n<link rel="stylesheet" href="site.css">\n<link rel="stylesheet" href="theme.css">`);
       expect(files["index.html"]).toContain(
         [
-          `<header data-block="band" data-role="header" style="--band-h: 120px">`,
+          `<header data-block="band" data-role="header" data-layout="split" style="--band-h: 120px">`,
           `  <div data-inner>`,
           `    <div data-block="text"><p><a href="./">Fish &amp; Chips</a></p></div>`,
           `    <nav data-block="tabs">`,

@@ -2,8 +2,11 @@ import { escapeAttribute } from "../core/text.ts";
 
 export type Align = "left" | "center" | "right";
 
+export type Tone = "muted";
+
 export type BandOptions = {
   role?: "header" | "footer";
+  layout?: "split";
   align?: Align;
   height?: number;
   background?: string;
@@ -16,19 +19,24 @@ export type EmbedOptions = { url: string; src: string; title: string; ratio?: st
 
 export type LinkEmbedOptions = { url: string; label: string };
 
-export type GridOptions = { cols: 1 | 2 | 3; cells: string[]; ratio?: string };
+export type GridOptions = { cols: 1 | 2 | 3; cells: string[]; ratio?: string; columns?: string; stack?: "never" };
 
 export type Tab = { href: string; label: string };
 
 export type TabsOptions = { pages: Tab[]; current: string };
 
+export type PagerOptions = { prev?: Tab; next?: Tab };
+
 export type PageOptions = {
   title: string;
   cssHref: string;
   jsHref: string;
+  themeHref?: string;
+  iconHref?: string;
+  description?: string;
   header: string;
   main: string[];
-  footer: string;
+  footer?: string;
 };
 
 export const embedAllow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
@@ -62,18 +70,18 @@ function styleOf(properties: [string, string | undefined][]): string | undefined
   return set.length ? set.map(([name, value]) => `${name}: ${value}`).join("; ") : undefined;
 }
 
-export function band({ role, align, height, background, inner }: BandOptions): string {
+export function band({ role, layout, align, height, background, inner }: BandOptions): string {
   const tag = role ?? "section";
   const style = styleOf([
     ["--band-h", height === undefined ? undefined : `${height}px`],
     ["--band-bg", background],
   ]);
-  const open = `<${tag}${attributes([["data-block", "band"], ["data-role", role], ["data-align", align], ["style", style]])}>`;
+  const open = `<${tag}${attributes([["data-block", "band"], ["data-role", role], ["data-layout", layout], ["data-align", align], ["style", style]])}>`;
   return container(open, `</${tag}>`, [container("<div data-inner>", "</div>", inner)]);
 }
 
-export function text(html: string, align?: Align): string {
-  return `<div${attributes([["data-block", "text"], ["data-align", align]])}>${html}</div>`;
+export function text(html: string, align?: Align, tone?: Tone): string {
+  return `<div${attributes([["data-block", "text"], ["data-align", align], ["data-tone", tone]])}>${html}</div>`;
 }
 
 export function image({ src, alt, href, caption, align }: ImageOptions): string {
@@ -99,9 +107,29 @@ export function linkEmbed({ url, label }: LinkEmbedOptions): string {
   return `<a${attributes([["data-block", "embed"], ["data-kind", "link"], ["href", url]])}>${escapeHtml(label)}</a>`;
 }
 
-export function grid({ cols, cells, ratio }: GridOptions): string {
-  const style = ratio === undefined ? undefined : `--cell-ratio: ${ratio}`;
-  return container(`<div${attributes([["data-block", "grid"], ["data-cols", `${cols}`], ["style", style]])}>`, "</div>", cells);
+export function grid({ cols, cells, ratio, columns, stack }: GridOptions): string {
+  const style = styleOf([
+    ["--cell-ratio", ratio],
+    ["--columns", columns],
+  ]);
+  return container(
+    `<div${attributes([["data-block", "grid"], ["data-cols", `${cols}`], ["data-stack", stack], ["style", style]])}>`,
+    "</div>",
+    cells,
+  );
+}
+
+export function pager({ prev, next }: PagerOptions): string {
+  const link = (tab: Tab | undefined, label: string) =>
+    tab === undefined ? [] : [text(`<p><a${attributes([["href", tab.href]])}>${label}</a></p>`)];
+  return grid({
+    cols: 2,
+    stack: "never",
+    cells: [
+      cell(link(prev, `← ${escapeHtml(prev?.label ?? "")}`)),
+      cell(link(next, `${escapeHtml(next?.label ?? "")} →`), "right"),
+    ],
+  });
 }
 
 export function cell(inner: string[], align?: Align): string {
@@ -124,7 +152,7 @@ export function divider(): string {
   return `<hr data-block="divider">`;
 }
 
-export function page({ title, cssHref, jsHref, header, main, footer }: PageOptions): string {
+export function page({ title, cssHref, jsHref, themeHref, iconHref, description, header, main, footer }: PageOptions): string {
   return [
     "<!doctype html>",
     `<html lang="en">`,
@@ -132,13 +160,16 @@ export function page({ title, cssHref, jsHref, header, main, footer }: PageOptio
     `<meta charset="utf-8">`,
     `<meta name="viewport" content="width=device-width, initial-scale=1">`,
     `<title>${escapeHtml(title)}</title>`,
+    ...(description === undefined ? [] : [`<meta name="description"${attributes([["content", description]])}>`]),
+    ...(iconHref === undefined ? [] : [`<link rel="icon"${attributes([["href", iconHref]])} type="image/svg+xml">`]),
     `<link rel="stylesheet"${attributes([["href", cssHref]])}>`,
+    ...(themeHref === undefined ? [] : [`<link rel="stylesheet"${attributes([["href", themeHref]])}>`]),
     `<script${attributes([["src", jsHref]])} defer></script>`,
     "</head>",
     "<body>",
     header,
     ["<main>", ...main, "</main>"].join("\n"),
-    footer,
+    ...(footer === undefined ? [] : [footer]),
     "</body>",
     "</html>",
     "",
@@ -149,18 +180,57 @@ export const siteCssPath = `${import.meta.dir}/site.css`;
 
 export const siteJsPath = `${import.meta.dir}/site.js`;
 
-export async function blankSite(name = "My site"): Promise<Record<"index.html" | "site.css" | "site.js", string>> {
+export const kitFiles = ["site.css", "site.js"] as const;
+
+export type BlankSite = Record<"index.html" | "site.css" | "site.js" | "theme.css" | "favicon.svg", string>;
+
+export function themeCss(): string {
+  return [
+    ":root {",
+    `  --font-body: system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;`,
+    "  --font-heading: var(--font-body);",
+    "  --color-text: #161616;",
+    "  --color-muted: #6b6b6b;",
+    "  --color-line: #e4e4e4;",
+    "  --color-bg: #fff;",
+    "  --color-accent: #1a56db;",
+    "  --max-width: 1100px;",
+    "  --measure: 40rem;",
+    "}",
+    "",
+  ].join("\n");
+}
+
+export function favicon(name: string): string {
+  const letter = escapeHtml([...name.trim()][0]?.toUpperCase() ?? "S");
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">`,
+    `<rect width="32" height="32" rx="6" fill="#161616"/>`,
+    `<text x="16" y="22" font-family="system-ui, sans-serif" font-size="18" font-weight="700" text-anchor="middle" fill="#fff">${letter}</text>`,
+    "</svg>",
+    "",
+  ].join("\n");
+}
+
+export async function kitSource(file: (typeof kitFiles)[number]): Promise<string> {
+  return Bun.file(file === "site.css" ? siteCssPath : siteJsPath).text();
+}
+
+export async function blankSite(name = "My site"): Promise<BlankSite> {
   const home = { href: "./", label: "home" };
   const header = band({
     role: "header",
+    layout: "split",
     height: 120,
     inner: [text(`<p><a href="./">${escapeHtml(name)}</a></p>`), tabs({ pages: [home], current: home.href })],
   });
   const main = [band({ inner: [text("<h1>Welcome</h1><p>Start writing here.</p>")] })];
   const footer = band({ role: "footer", inner: [text(`<p>${escapeHtml(name)}</p>`)] });
   return {
-    "index.html": page({ title: name, cssHref: "site.css", jsHref: "site.js", header, main, footer }),
-    "site.css": await Bun.file(siteCssPath).text(),
-    "site.js": await Bun.file(siteJsPath).text(),
+    "index.html": page({ title: name, cssHref: "site.css", jsHref: "site.js", themeHref: "theme.css", iconHref: "favicon.svg", header, main, footer }),
+    "site.css": await kitSource("site.css"),
+    "site.js": await kitSource("site.js"),
+    "theme.css": themeCss(),
+    "favicon.svg": favicon(name),
   };
 }
