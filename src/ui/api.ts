@@ -6,7 +6,7 @@ export type EditBody =
 
 export type EditRequest = EditBody & { file: string; hash: string };
 
-async function send<T>(path: string, init?: RequestInit): Promise<T> {
+export async function send<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/__pinedan/api/${path}`, init);
   if (response.ok) return response.headers.get("content-type")?.includes("json") ? response.json() : (response.text() as T);
   const { error } = await response.json().catch(() => ({ error: response.statusText }));

@@ -130,6 +130,11 @@ describe("publish.ts", () => {
       expect(result).toMatchObject({ ok: false, step: "repo" });
     });
 
+    it("fails plainly instead of reporting no changes when git status breaks", async () => {
+      await Bun.write(join(work, ".git/index"), "broken");
+      expect(await status(siteRoot)).toMatchObject({ ok: false, step: "status", message: "Couldn't read the list of changes." });
+    });
+
     it("reports a clean site", async () => {
       const result = ok(await status(siteRoot)) as Status;
       expect(result).toMatchObject({ repoRoot: work, site: "site", branch: "main", upstream: "origin/main", remote: "origin", online: true, ahead: 0, behind: 0, files: [], summary: [] });

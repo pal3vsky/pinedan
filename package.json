@@ -28,6 +28,7 @@
     "dev": "bun --watch src/cli.ts",
     "test": "bun test --coverage",
     "e2e": "bun test/e2e/shell.e2e.ts",
-    "e2e:rebuild": "bun test/e2e/rebuild.e2e.ts"
+    "e2e:rebuild": "bun test/e2e/rebuild.e2e.ts",
+    "e2e:panels": "bun test/e2e/panels.e2e.ts"
   }
 }

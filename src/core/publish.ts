@@ -113,8 +113,9 @@ function kindOf(code: string): FileKind {
   return "modified";
 }
 
-async function changedFiles(repoRoot: string, pathspec: string): Promise<{ path: string; kind: FileKind }[]> {
-  const result = await git(repoRoot, ["status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--", pathspec]);
+async function changedFiles(repoRoot: string, pathspec: string): Promise<{ path: string; kind: FileKind }[] | Failure> {
+  const result = await git(repoRoot, ["--no-optional-locks", "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--", pathspec]);
+  if (!result.ok) return fail("status", "Couldn't read the list of changes.", result.out);
   return result.stdout
     .split("\0")
     .filter(Boolean)
@@ -145,8 +146,10 @@ export async function status(siteRoot: string, options: { fetchTimeout?: number 
     if (counts.ok) [ahead, behind] = counts.out.split(/\s+/).map(Number) as [number, number];
   }
   const prefix = site ? `${site}/` : "";
+  const changed = await changedFiles(repoRoot, sitePathspec(site));
+  if (!Array.isArray(changed)) return changed;
   const files = await Promise.all(
-    (await changedFiles(repoRoot, sitePathspec(site))).map(async ({ path, kind }) => {
+    changed.map(async ({ path, kind }) => {
       const local = path.slice(prefix.length);
       return { path: local, kind, label: await describeFile(siteRoot, local, kind) };
     }),
@@ -219,6 +222,7 @@ export async function sync(siteRoot: string, options: { fetchTimeout?: number } 
   if (state.behind === 0) return { ok: true, pulled: 0 };
   const { repoRoot } = state;
   const dirty = await changedFiles(repoRoot, ":/");
+  if (!Array.isArray(dirty)) return dirty;
   const incoming = new Set((await git(repoRoot, ["diff", "--name-only", "-z", "HEAD...@{u}"])).out.split("\0").filter(Boolean));
   const overlap = dirty.map((file) => file.path).filter((path) => incoming.has(path));
   if (overlap.length > 0)

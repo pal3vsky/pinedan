@@ -52,6 +52,26 @@ describe("tabs.ts", () => {
       expect(await Bun.file(join(root, "web.html")).exists()).toBe(false);
     });
 
+    it("creates a page that is not a tab", async () => {
+      const result = await (await post({ op: "page", path: "benslop/work/new.html", template: await read("web.html"), base: "web.html" })).json();
+      expect(result).toEqual({ changed: ["benslop/work/new.html"], deleted: [], inbound: [] });
+      expect(await read("benslop/work/new.html")).toContain(`<a href="../../web.html">web</a>`);
+      expect(await read("index.html")).not.toContain("new.html");
+    });
+
+    it("deletes a page that is not a tab", async () => {
+      const result = await (await post({ op: "deletePage", path: "benslop/about.html" })).json();
+      expect(result.deleted).toEqual(["benslop/about.html"]);
+      expect(await Bun.file(join(root, "benslop/about.html")).exists()).toBe(false);
+    });
+
+    it("reports what would change on a dry run without writing", async () => {
+      const result = await (await post({ op: "remove", href: "web.html", deleteFile: true, dryRun: true })).json();
+      expect(result.deleted).toEqual(["web.html"]);
+      expect(await Bun.file(join(root, "web.html")).exists()).toBe(true);
+      expect(await read("index.html")).toContain("web.html");
+    });
+
     it("refuses bad ops with a 409", async () => {
       expect((await post({ op: "nope" })).status).toBe(409);
       expect((await post({ op: "reorder", hrefs: [] })).status).toBe(409);
@@ -70,8 +90,10 @@ describe("tabs.ts", () => {
         { op: "reorder", hrefs: ["a.html"] },
         { op: "sync" },
         { op: "remove", href: "a.html" },
+        { op: "page", path: "b.html", template: "<p>b</p>" },
       ];
-      expect(ops.map((op) => Object.keys(applyTabsOp(files, op).files))).toEqual([["a.html"], [], [], ["a.html"]]);
+      expect(ops.map((op) => Object.keys(applyTabsOp(files, op).files))).toEqual([["a.html"], [], [], ["a.html"], ["b.html"]]);
+      expect(applyTabsOp({ ...files, "c.html": "" }, { op: "deletePage", path: "c.html" }).deleted).toEqual(["c.html"]);
     });
   });
 });
