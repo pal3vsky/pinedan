@@ -5,8 +5,12 @@ import { join } from "node:path";
 import { Site } from "../../src/core/site.ts";
 import { hashSource, locatedElements } from "../../src/core/source.ts";
 import { applyOp, routes, type StructureOp } from "../../src/routes/structure.ts";
+import { blockPath, blockTree } from "../../src/core/blocks.ts";
+import { editAttribute } from "../../src/core/source.ts";
 
 const kit = await Bun.file(`${import.meta.dir}/../core/fixtures/blocks.html`).text();
+const classic = await Bun.file(`${import.meta.dir}/../core/fixtures/adopt/classic-index.html`).text();
+const benslop = await Bun.file(`${import.meta.dir}/../core/fixtures/adopt/work-pax.html`).text();
 
 function idWith(html: string, value: string, nth = 0): number {
   const elements = locatedElements(html);
@@ -116,6 +120,52 @@ describe("structure.ts", () => {
 
     it("lets unexpected errors through", async () => {
       await expect(post({ file: "index.html", hash: hashSource(kit) })).rejects.toThrow(TypeError);
+    });
+  });
+
+  describe("raw elements on legacy pages", () => {
+    const tags = locatedElements(classic).map((element) => element.tagName);
+    const first = tags.indexOf("section");
+    const second = tags.indexOf("section", first + 1);
+    const rule = tags.indexOf("hr");
+    const paragraph = tags.indexOf("p");
+    const video = idWith(classic, "video");
+
+    it("reports legacy markup as raw", () => {
+      for (const id of [first, rule, paragraph, video]) expect(blockPath(blockTree(classic), id)!.at(-1)!.type).toBe("raw");
+    });
+
+    it("moves a raw section after another", () => {
+      const out = applyOp(classic, { kind: "move", id: first, target: second, position: "after" });
+      expect(out.indexOf("Treehouse / Treehome")).toBeGreaterThan(out.indexOf("sound house"));
+      expect(out.split("\n").length).toBe(classic.split("\n").length);
+    });
+
+    it("moves a raw paragraph into another column", () => {
+      const out = applyOp(classic, { kind: "move", id: paragraph, target: video, position: "after" });
+      expect(out).toContain(`</iframe></div>\n<p><strong><u>Treehouse / Treehome</u>`);
+    });
+
+    it("duplicates and deletes raw elements", () => {
+      expect(applyOp(classic, { kind: "duplicate", id: video }).split("embed/9gkfZCGkrGg").length).toBe(3);
+      const removed = applyOp(classic, { kind: "remove", id: rule });
+      expect(removed.split("<hr>").length).toBe(classic.split("<hr>").length - 1);
+      expect(classic.split("\n").length - removed.split("\n").length).toBe(1);
+    });
+
+    it("aligns raw elements with data-align and style", () => {
+      expect(editAttribute(classic, first, "data-align", "center")).toContain(`<section class="row wide" data-align="center">`);
+      expect(applyOp(benslop, { kind: "style", id: idWith(benslop, "work"), prop: "text-align", value: "center" })).toContain(`<article class="work" style="text-align: center">`);
+    });
+
+    it("applies raw edits through the route and undoes them", async () => {
+      await Bun.write(join(root, "index.html"), classic);
+      site = new Site(root);
+      const response = await post({ file: "index.html", hash: hashSource(classic), op: { kind: "move", id: rule, target: first, position: "before" } });
+      expect(response.status).toBe(200);
+      expect(await site.read("index.html")).toContain(`<main>\n<hr>\n<section class="row wide">`);
+      await site.undo();
+      expect(await site.read("index.html")).toBe(classic);
     });
   });
 });

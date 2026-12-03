@@ -1,6 +1,8 @@
 import { render } from "preact";
 import { effect, signal } from "@preact/signals";
 import { ChevronDown, CircleHelp, Command as CommandIcon, GitCompare, Laptop, Maximize2, Monitor, MousePointer2, Pencil, Smartphone, TabletSmartphone, Undo2, type IconNode } from "lucide";
+import { AdoptDialog } from "../adopt/adopt.tsx";
+import { registerAdopt } from "../adopt/plan.ts";
 import { api, fileOf } from "../api.ts";
 import { attachEditing, type Editing } from "../editing.ts";
 import { registerCommand, runCommand } from "../commands.ts";
@@ -230,6 +232,7 @@ function App() {
         </aside>
       )}
       <Palette />
+      <AdoptDialog />
       {toast.value && <div class={`toast ${toast.value.error ? "error" : ""}`}>{toast.value.text}</div>}
     </div>
   );
@@ -259,6 +262,14 @@ registerCommand({ id: "diff.toggle", title: "Show / hide changes", keywords: ["d
 registerCommand({ id: "page.reload", title: "Reload page", keywords: ["refresh"], run: reloadPage });
 registerCommand({ id: "selection.parent", title: "Select parent", keywords: ["up", "ancestor"], shortcut: "Esc", run: selectParent });
 registerCommand({ id: "selection.clear", title: "Deselect", keywords: ["clear", "selection", "none"], run: () => select(null) });
+registerAdopt({
+  file: () => page.peek(),
+  applied: () => {
+    reloadPage();
+    void refreshDiff();
+  },
+  say,
+});
 registerCommand({ id: "help.show", title: "Keyboard shortcuts", keywords: ["help", "keys", "keymap"], shortcut: "?", run: () => togglePalette("help") });
 
 effect(() => {
