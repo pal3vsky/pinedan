@@ -27,7 +27,7 @@ function gridWith(cells: number): BlockNode[] {
 describe("blocks.ts", () => {
   describe("blocks", () => {
     it("describes every block in the vocabulary with a label and a lucide icon", () => {
-      expect(Object.keys(blocks)).toEqual(["band", "inner", "text", "image", "embed", "grid", "cell", "tabs", "spacer", "divider", "raw"]);
+      expect(Object.keys(blocks)).toEqual(["band", "inner", "text", "image", "embed", "grid", "gallery", "cell", "tabs", "spacer", "divider", "raw"]);
       for (const [type, block] of Object.entries(blocks)) {
         expect(block.type).toBe(type as never);
         expect(block.label).toBeTruthy();
@@ -46,6 +46,15 @@ describe("blocks.ts", () => {
       expect(blocks.band.canContain("inner")).toBe(true);
       expect(blocks.text.canContain("raw")).toBe(true);
       expect(blocks.divider.canContain("raw")).toBe(false);
+    });
+
+    it("lets galleries go in flows and cells and hold only images", () => {
+      expect(blocks.gallery.label).toBe("Gallery");
+      expect(blocks.gallery.icon).toBe("images");
+      expect(blocks.inner.canContain("gallery")).toBe(true);
+      expect(blocks.cell.canContain("gallery")).toBe(true);
+      expect(blocks.raw.canContain("gallery")).toBe(false);
+      expect(blocks.gallery.allowedChildren).toEqual(["image"]);
     });
   });
 
@@ -134,6 +143,20 @@ describe("blocks.ts", () => {
     it("keeps tabs in the header", () => {
       expect(validateInsert(tree, find("inner"), "append", "tabs")).toBeNull();
       expect(validateInsert(tree, find("inner", 1), "append", "tabs")).toBe("tabs only go in the header");
+    });
+
+    it("puts galleries in flows and cells with only images inside", () => {
+      const html = `<div data-inner><div data-block="gallery" data-cols="3"><figure data-block="image"><img src="a" alt=""></figure></div><div data-block="grid"><div data-block="cell"></div></div></div>`;
+      const page = blockTree(html);
+      expect(validateInsert(page, 0, "append", "gallery")).toBeNull();
+      expect(validateInsert(page, 5, "append", "gallery")).toBeNull();
+      expect(validateInsert(page, 1, "append", "image")).toBeNull();
+      expect(validateInsert(page, 2, "after", "image")).toBeNull();
+      expect(validateInsert(page, 1, "append", "text")).toBe("Text cannot go inside Gallery");
+      expect(validateInsert(page, 2, "after", "embed")).toBe("Embed cannot go inside Gallery");
+      expect(validateInsert(page, 1, "append", "gallery")).toBe("Gallery cannot go inside Gallery");
+      expect(validateInsert(page, 1, "append", "raw")).toBe("HTML cannot go inside Gallery");
+      expect(validateInsert(page, 4, "append", "gallery")).toBe("Gallery cannot go inside Grid");
     });
 
     it("refuses unknown targets and siblings of the root", () => {

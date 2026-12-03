@@ -42,6 +42,21 @@ const blocks = `
 </section>
 <section data-block="band"><div data-inner>${figure("other")}</div></section>`;
 
+const galleries = `
+<section data-block="band">
+  <div data-inner>
+    ${figure("loose")}
+    <div data-block="gallery" data-cols="4">${figure("g1")}${figure("g2")}${figure("g3")}</div>
+    <div data-block="grid" data-cols="2">
+      <div data-block="cell">
+        ${figure("cell")}
+        <div data-block="gallery" data-cols="2"><figure data-block="image"><a href="h1-full.jpg"><img src="h1.jpg" alt="h1"></a></figure>${figure("h2")}</div>
+      </div>
+      <div data-block="cell">${figure("cell2")}</div>
+    </div>
+  </div>
+</section>`;
+
 const legacy = `
 <article class="work">
   <a href="x.html"><img id="thumb" src="t.jpg" alt="t"></a>
@@ -65,6 +80,24 @@ describe("site.js", () => {
       click(img(`img[alt="solo"]`));
       expect(state()).toEqual({ count: "1 / 1", src: "https://site.test/work/solo.jpg", caption: "solo" });
       expect(dialog()!.hasAttribute("data-single")).toBe(true);
+    });
+
+    it("groups gallery images by their gallery, even inside a grid cell", () => {
+      const { img, click, state, part } = load(galleries);
+      click(img(`img[alt="g2"]`));
+      expect(state().count).toBe("2 / 3");
+      click(part("close"));
+      click(img(`img[alt="h1"]`));
+      expect(state()).toEqual({ count: "1 / 2", src: "https://site.test/work/h1-full.jpg", caption: "h1" });
+    });
+
+    it("keeps galleries out of the grid and band sets around them", () => {
+      const { img, click, state, part } = load(galleries);
+      click(img(`img[alt="cell2"]`));
+      expect(state().count).toBe("2 / 2");
+      click(part("close"));
+      click(img(`img[alt="loose"]`));
+      expect(state().count).toBe("1 / 1");
     });
 
     it("groups legacy linked images by their nearest grid", () => {

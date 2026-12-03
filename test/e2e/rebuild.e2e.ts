@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { basename, join, posix } from "node:path";
 import { parse, serialize, type DefaultTreeAdapterMap } from "parse5";
 import { chromium } from "playwright-core";
-import { band, cell, escapeHtml, grid, image, page, pager, text, type Align } from "../../src/kit/templates.ts";
+import { band, cell, escapeHtml, gallery, grid, image, page, pager, text, type Align } from "../../src/kit/templates.ts";
 
 type Element = DefaultTreeAdapterMap["element"];
 type Node = DefaultTreeAdapterMap["node"];
@@ -220,20 +220,13 @@ async function imageBlock(file: string, img: Element, link?: Element, caption?: 
   return image({ src, alt: attr(img, "alt") ?? "", href, caption });
 }
 
-async function galleryBlocks(file: string, gallery: Element, perGrid: number, columns?: string): Promise<Block[]> {
-  const items = await Promise.all(
-    kids(gallery).map(async (link) => [await imageBlock(file, one(link, tag("img")), link.tagName === "a" ? link : undefined)]),
-  );
-  const blocks: Block[] = [];
-  for (let i = 0; i < items.length; i += perGrid) {
-    blocks.push({ html: grid({ cols: 3, ratio: "4/3", columns, cells: [] }), cells: items.slice(i, i + perGrid) });
-  }
-  return blocks;
+async function galleryBlock(file: string, source: Element, cols: 3 | 4 = 3): Promise<string> {
+  const images = await Promise.all(kids(source).map((link) => imageBlock(file, one(link, tag("img")), link.tagName === "a" ? link : undefined)));
+  return gallery({ cols, ratio: "4/3", images });
 }
 
-async function flowBlocks(file: string, container: Element): Promise<{ flow: string[]; hoisted: Block[] }> {
+async function flowBlocks(file: string, container: Element): Promise<string[]> {
   const flow: string[] = [];
-  const hoisted: Block[] = [];
   let paragraphs: string[] = [];
   const flush = () => {
     if (paragraphs.length) flow.push(text(paragraphs.join("")));
@@ -243,10 +236,8 @@ async function flowBlocks(file: string, container: Element): Promise<{ flow: str
     if (child.tagName !== "p") flush();
     if (child.tagName === "p") paragraphs.push(`<p>${serialize(child)}</p>`);
     else if (hasClass(child, "video")) flow.push(await embedFor(attr(one(child, tag("iframe")), "src")!));
-    else if (hasClass(child, "gallery")) {
-      const four = hasClass(child, "cols-4");
-      hoisted.push(...(await galleryBlocks(file, child, four ? 4 : 9, four ? "repeat(4, minmax(0, 1fr))" : undefined)));
-    } else if (child.tagName === "a") flow.push(await imageBlock(file, one(child, tag("img")), child));
+    else if (hasClass(child, "gallery")) flow.push(await galleryBlock(file, child, hasClass(child, "cols-4") ? 4 : 3));
+    else if (child.tagName === "a") flow.push(await imageBlock(file, one(child, tag("img")), child));
     else if (child.tagName === "img") flow.push(await imageBlock(file, child));
     else if (child.tagName === "figure" && hasClass(child, "link")) {
       flow.push(await imageBlock(file, one(child, tag("img")), one(child, tag("a")), textOf(one(child, tag("figcaption")))));
@@ -256,7 +247,7 @@ async function flowBlocks(file: string, container: Element): Promise<{ flow: str
     } else throw new Error(`unhandled <${child.tagName} class="${attr(child, "class")}"> in ${file}`);
   }
   flush();
-  return { flow, hoisted };
+  return flow;
 }
 
 const rowColumns: Record<string, string | undefined> = { wide: "3fr 2fr", half: undefined, third: "34fr 66fr" };
@@ -266,18 +257,13 @@ async function classicSection(file: string, section: Element, heading: string | 
   if (hasClass(section, "row")) {
     const kind = Object.keys(rowColumns).find((name) => hasClass(section, name))!;
     const cols = await Promise.all(kids(section).map((col) => flowBlocks(file, col)));
-    return [
-      ...lead,
-      { html: grid({ cols: 2, columns: rowColumns[kind], cells: [] }), cells: cols.map((col) => col.flow) },
-      ...cols.flatMap((col) => col.hoisted),
-    ];
+    return [...lead, { html: grid({ cols: 2, columns: rowColumns[kind], cells: [] }), cells: cols }];
   }
   if (hasClass(section, "pair")) {
-    const cells = await Promise.all(kids(section).map(async (figure) => (await flowBlocks(file, { ...figure, childNodes: [figure] } as Element)).flow));
+    const cells = await Promise.all(kids(section).map(async (figure) => flowBlocks(file, { ...figure, childNodes: [figure] } as Element)));
     return [...lead, { html: grid({ cols: 2, cells: [] }), cells }];
   }
-  const { flow, hoisted } = await flowBlocks(file, section);
-  return [...lead, ...flow.map((html) => ({ html })), ...hoisted];
+  return [...lead, ...(await flowBlocks(file, section)).map((html) => ({ html }))];
 }
 
 function classicHeader(): string {
@@ -347,7 +333,7 @@ async function benslopBlocks(file: string, source: Doc): Promise<Block[]> {
       else if (hasClass(child, "media")) {
         for (const item of kids(child)) {
           if (hasClass(item, "video")) blocks.push({ html: await embedFor(attr(one(item, tag("iframe")), "src")!) });
-          else if (hasClass(item, "grid")) blocks.push(...(await galleryBlocks(file, item, 9)));
+          else if (hasClass(item, "grid")) blocks.push({ html: await galleryBlock(file, item) });
           else if (hasClass(item, "stack")) {
             for (const link of kids(item)) blocks.push({ html: await imageBlock(file, one(link, tag("img")), link) });
           } else if (item.tagName === "a") blocks.push({ html: await imageBlock(file, one(item, tag("img")), item) });

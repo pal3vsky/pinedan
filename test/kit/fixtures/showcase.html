@@ -16,6 +16,7 @@
       <a href="showcase-short.html">short header</a>
       <a href="dan-pax.html">pax rebuild</a>
       <a href="#grids">grids</a>
+      <a href="#galleries">galleries</a>
       <a href="#embeds">embeds &amp; links</a>
     </nav>
   </div>
@@ -239,6 +240,77 @@
         <figure data-block="image"><img src="images/small.svg" alt="Small placeholder" loading="lazy"></figure>
       </div>
     </div>
+  </div>
+</section>
+<section data-block="band">
+  <div data-inner>
+    <div data-block="text"><h2 id="galleries">Galleries</h2><p>Any number of photos in 2 to 4 columns. <small>Two columns on phones.</small></p></div>
+    <div data-block="text"><h3>2 columns</h3></div>
+    <div data-block="gallery" data-cols="2">
+      <figure data-block="image"><img src="images/wide.svg" alt="Gallery photo 1" loading="lazy"></figure>
+      <figure data-block="image"><img src="images/tall.svg" alt="Gallery photo 2" loading="lazy"></figure>
+      <figure data-block="image"><img src="images/small.svg" alt="Gallery photo 3" loading="lazy"></figure>
+      <figure data-block="image"><img src="images/wide.svg" alt="Gallery photo 4" loading="lazy"></figure>
+      <figure data-block="image"><img src="images/tall.svg" alt="Gallery photo 5" loading="lazy"></figure>
+    </div>
+    <div data-block="text"><h3>3 columns</h3></div>
+    <div data-block="gallery" data-cols="3">
+      <figure data-block="image"><img src="images/wide.svg" alt="Gallery photo 1" loading="lazy"></figure>
+      <figure data-block="image"><img src="images/tall.svg" alt="Gallery photo 2" loading="lazy"></figure>
+      <figure data-block="image"><img src="images/small.svg" alt="Gallery photo 3" loading="lazy"></figure>
+      <figure data-block="image"><img src="images/wide.svg" alt="Gallery photo 4" loading="lazy"></figure>
+      <figure data-block="image"><img src="images/tall.svg" alt="Gallery photo 5" loading="lazy"></figure>
+      <figure data-block="image"><img src="images/small.svg" alt="Gallery photo 6" loading="lazy"></figure>
+      <figure data-block="image"><img src="images/wide.svg" alt="Gallery photo 7" loading="lazy"></figure>
+    </div>
+    <div data-block="text"><h3>4 columns</h3></div>
+    <div data-block="gallery" data-cols="4">
+      <figure data-block="image"><img src="images/wide.svg" alt="Gallery photo 1" loading="lazy"></figure>
+      <figure data-block="image"><img src="images/tall.svg" alt="Gallery photo 2" loading="lazy"></figure>
+      <figure data-block="image"><img src="images/small.svg" alt="Gallery photo 3" loading="lazy"></figure>
+      <figure data-block="image"><img src="images/wide.svg" alt="Gallery photo 4" loading="lazy"></figure>
+      <figure data-block="image"><img src="images/tall.svg" alt="Gallery photo 5" loading="lazy"></figure>
+      <figure data-block="image"><img src="images/small.svg" alt="Gallery photo 6" loading="lazy"></figure>
+      <figure data-block="image"><img src="images/wide.svg" alt="Gallery photo 7" loading="lazy"></figure>
+      <figure data-block="image"><img src="images/tall.svg" alt="Gallery photo 8" loading="lazy"></figure>
+      <figure data-block="image"><img src="images/small.svg" alt="Gallery photo 9" loading="lazy"></figure>
+    </div>
+    <div data-block="text"><h3>4 columns, cropped to 4/3</h3></div>
+    <div data-block="gallery" data-cols="4" style="--cell-ratio: 4/3">
+      <figure data-block="image"><img src="images/wide.svg" alt="Gallery photo 1" loading="lazy"></figure>
+      <figure data-block="image"><img src="images/tall.svg" alt="Gallery photo 2" loading="lazy"></figure>
+      <figure data-block="image"><img src="images/small.svg" alt="Gallery photo 3" loading="lazy"></figure>
+      <figure data-block="image"><img src="images/wide.svg" alt="Gallery photo 4" loading="lazy"></figure>
+      <figure data-block="image"><img src="images/tall.svg" alt="Gallery photo 5" loading="lazy"></figure>
+      <figure data-block="image"><img src="images/small.svg" alt="Gallery photo 6" loading="lazy"></figure>
+      <figure data-block="image"><img src="images/wide.svg" alt="Gallery photo 7" loading="lazy"></figure>
+      <figure data-block="image"><img src="images/tall.svg" alt="Gallery photo 8" loading="lazy"></figure>
+      <figure data-block="image"><img src="images/small.svg" alt="Gallery photo 9" loading="lazy"></figure>
+      <figure data-block="image"><img src="images/wide.svg" alt="Gallery photo 10" loading="lazy"></figure>
+      <figure data-block="image"><img src="images/tall.svg" alt="Gallery photo 11" loading="lazy"></figure>
+      <figure data-block="image"><img src="images/small.svg" alt="Gallery photo 12" loading="lazy"></figure>
+    </div>
+    <div data-block="text"><h3>Inside a grid cell</h3></div>
+    <div data-block="grid" data-cols="2" style="--columns: 3fr 2fr">
+      <div data-block="cell">
+        <div data-block="embed" data-src="https://youtu.be/dQw4w9WgXcQ" style="--ratio: 16/9">
+          <iframe src="embed-frame.html" title="Example video" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+        </div>
+        <div data-block="gallery" data-cols="3" style="--cell-ratio: 4/3">
+          <figure data-block="image"><img src="images/wide.svg" alt="Gallery photo 1" loading="lazy"></figure>
+          <figure data-block="image"><img src="images/tall.svg" alt="Gallery photo 2" loading="lazy"></figure>
+          <figure data-block="image"><img src="images/small.svg" alt="Gallery photo 3" loading="lazy"></figure>
+        </div>
+      </div>
+      <div data-block="cell">
+        <div data-block="text"><p>A media column with a video and a gallery, text beside it.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+<section data-block="band" data-gutter="none" style="--band-bg: #f6f6f4">
+  <div data-inner>
+    <div data-block="text"><p>A band with no side gutter of its own, for pages whose body is already padded.</p></div>
   </div>
 </section>
 <section data-block="band">

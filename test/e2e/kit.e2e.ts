@@ -114,6 +114,12 @@ try {
           const expected = innerWidth <= 640 ? 1 : Number(grid.dataset.cols);
           if (columns !== expected) issues.push(`grid ${grid.dataset.cols} has ${columns} columns`);
         }
+        for (const gallery of document.querySelectorAll<HTMLElement>(`[data-block="gallery"]`)) {
+          const columns = getComputedStyle(gallery).gridTemplateColumns.split(" ").length;
+          const cols = Number(gallery.dataset.cols);
+          const expected = innerWidth <= 360 ? 1 : innerWidth <= 640 ? 2 : cols;
+          if (columns !== expected) issues.push(`gallery ${cols} has ${columns} columns`);
+        }
         return issues;
       });
       for (const issue of report) problems.push(`${name} @ ${preset.name}: ${issue}`);
@@ -128,6 +134,11 @@ try {
         { count: "2 / 5", src: "tall.svg" },
         { count: "3 / 5", src: "small.svg" },
         { count: "2 / 5", src: "tall.svg" },
+      ]);
+      await lightbox(tab, `gallery-${preset.name}`, `[data-block="gallery"][data-cols="4"] >> nth=0 >> img >> nth=8`, [
+        { count: "9 / 9", src: "small.svg" },
+        { count: "1 / 9", src: "wide.svg" },
+        { count: "9 / 9", src: "small.svg" },
       ]);
       const pax = (n: number) => [`06223`, `06169`, `06203`, `06297`][n]!;
       for (const variant of ["pax-lightbox", "pax-kit"]) {

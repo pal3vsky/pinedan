@@ -6,6 +6,7 @@ import {
   divider,
   embed,
   escapeHtml,
+  gallery,
   grid,
   image,
   indent,
@@ -148,6 +149,18 @@ describe("templates.ts", () => {
     });
   });
 
+  describe("gallery", () => {
+    it("puts one image block per line and defaults to three columns", () => {
+      const a = image({ src: "a.jpg", alt: "A" });
+      const b = image({ src: "b.jpg", alt: "B", href: "b-full.jpg" });
+      expect(gallery({ images: [a, b] })).toBe([`<div data-block="gallery" data-cols="3">`, `  ${a}`, `  ${b}`, `</div>`].join("\n"));
+    });
+
+    it("writes the columns and a crop ratio", () => {
+      expect(gallery({ cols: 4, ratio: "1", images: [] })).toBe(`<div data-block="gallery" data-cols="4" style="--cell-ratio: 1"></div>`);
+    });
+  });
+
   describe("tabs", () => {
     it("marks the current page and escapes labels", () => {
       expect(
@@ -230,6 +243,10 @@ describe("templates.ts", () => {
       expect(band({ role: "header", layout: "split", align: "left", inner: [] })).toStartWith(
         `<header data-block="band" data-role="header" data-layout="split" data-align="left">`,
       );
+    });
+
+    it("drops the side gutter with data-gutter after the alignment", () => {
+      expect(band({ align: "left", gutter: "none", inner: [] })).toStartWith(`<section data-block="band" data-align="left" data-gutter="none">`);
     });
 
     it("renders a footer band", () => {

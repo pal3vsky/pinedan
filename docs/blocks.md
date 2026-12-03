@@ -17,9 +17,10 @@ body
 Every band has exactly one inner wrapper, which is a **flow**: its children stack top to bottom.
 
 ```
-band > div[data-inner] > flow of: text | image | embed | grid | spacer | divider | tabs (header only)
+band > div[data-inner] > flow of: text | image | embed | grid | gallery | spacer | divider | tabs (header only)
 grid > div[data-block=cell] × (rows × cols, max 3 × 3)
-cell > flow of: text | image | embed | spacer | divider      (no nested grids in v1)
+cell > flow of: text | image | embed | gallery | spacer | divider      (no nested grids in v1)
+gallery > figure[data-block=image] × any number
 ```
 
 ## Markup
@@ -51,6 +52,10 @@ cell > flow of: text | image | embed | spacer | divider      (no nested grids in
         <a data-block="embed" data-kind="link" href="https://example.com">example.com</a>
       </div>
     </div>
+    <div data-block="gallery" data-cols="4" style="--cell-ratio: 4/3">
+      <figure data-block="image"><a href="images/x/b.jpg"><img src="images/x/b.jpg" alt="…" loading="lazy"></a></figure>
+      <figure data-block="image"><a href="images/x/c.jpg"><img src="images/x/c.jpg" alt="…" loading="lazy"></a></figure>
+    </div>
     <div data-block="spacer" style="--size: 48px"></div>
     <hr data-block="divider">
   </div>
@@ -65,17 +70,18 @@ cell > flow of: text | image | embed | spacer | divider      (no nested grids in
 
 Formatting (what `templates.ts` writes, so structural edits can splice predictably):
 - Two spaces per nesting level. Children of `body` and `main` are not indented; everything inside a band is.
-- Containers (band, `data-inner`, grid, cell, tabs, iframe embed) put the open tag, each child, and the close tag on their own lines. An empty container is one line: `<div data-inner></div>`.
+- Containers (band, `data-inner`, grid, cell, gallery, tabs, iframe embed) put the open tag, each child, and the close tag on their own lines. An empty container is one line: `<div data-inner></div>`.
 - Leaf blocks (text, image, link embed, spacer, divider) are one line. Text inner HTML is written as given; captions, labels, titles and attributes are escaped.
-- Attribute order: `data-block`, `data-role`/`data-kind`, `data-layout`, `data-cols`, `data-stack`, `data-align`, `data-tone`, `data-src`/`href`, `style`. Custom properties in `style` are `--name: value` joined by `; `.
+- Attribute order: `data-block`, `data-role`/`data-kind`, `data-layout`, `data-cols`, `data-stack`, `data-align`, `data-gutter`, `data-tone`, `data-src`/`href`, `style`. Custom properties in `style` are `--name: value` joined by `; `.
 
 | Block | Element | Data | Notes |
 |---|---|---|---|
-| band | `header` / `section` / `footer` | `data-role`, `data-layout="split"`, `data-align`, `style="--band-h"` (header, a min-height; content vertically centered), `--band-bg` | `data-inner` is the max-width container, centered unless the band's `data-align` is `left` or `right` |
+| band | `header` / `section` / `footer` | `data-role`, `data-layout="split"`, `data-align`, `data-gutter="none"`, `style="--band-h"` (header, a min-height; content vertically centered), `--band-bg` | `data-inner` is the max-width container, centered unless the band's `data-align` is `left` or `right`; `data-gutter="none"` drops its side padding (a band inside a body the theme already pads) |
 | text | `div` | `data-align`, `data-tone="muted"` | inner HTML subset: `p h1 h2 h3 strong em u small a br ul ol li`; edited in place with Tiptap |
 | image | `figure` | `data-align` | `img` with `src alt loading`; optional wrapping `a`; optional `figcaption` |
 | embed | `div` (iframe) or `a` (`data-kind="link"`) | `data-src` = URL the user pasted, `--ratio` | providers: YouTube, Vimeo, SoundCloud, Bandcamp, generic site |
 | grid | `div` | `data-cols` 1–3, `data-stack="never"`, `style="--cell-ratio: 4/3; --columns: 3fr 2fr"` | rows = cells / cols; collapses to 1 column on phones unless `data-stack="never"`; `--cell-ratio` makes every cell image full-width and cropped (`object-fit: cover`) to that ratio; `--columns` replaces the equal columns with any `grid-template-columns` value (`3fr 2fr`, `1fr 2fr`, `repeat(4, minmax(0, 1fr))`) above phone width |
+| gallery | `div` | `data-cols` 2–4 (default 3), `style="--cell-ratio: 1"` | any number of image blocks and nothing else; goes in flows and in cells; every image fills its column; `--cell-ratio` crops all to that shape (`object-fit: cover`); 3 and 4 columns become 2 at `max-width: 640px`, and every gallery is 1 column at `max-width: 360px` |
 | cell | `div` | `data-align` | |
 | tabs | `nav` | | one `a` per page, same on every page; `aria-current="page"` on the current one |
 | spacer | `div` | `style="--size"` | |
@@ -85,9 +91,10 @@ Formatting (what `templates.ts` writes, so structural edits can splice predictab
 
 Patterns:
 - **Header with the name left and tabs right**: `data-layout="split"` on the header band lays its blocks out in a row, spread to both ends and vertically centered; at `max-width: 640px` they stack. Works on any band (a footer with two lines left and right).
-- **Meta lines** (a year, a credit): a text block with `data-tone="muted"` uses `--color-muted`; `<small>` inside text uses `--text-sm`.
+- **Meta lines** (a year, a credit): a text block with `data-tone="muted"` uses `--color-muted`; `<small>` anywhere uses `--text-sm`.
 - **Prev / next pager**: a 2-column grid with `data-stack="never"`, the previous link in the first cell and the next link in a `data-align="right"` cell (`pager()` in `templates.ts`). It stays one row on phones.
 - **Uneven columns** (media 60 / text 40): `--columns: 3fr 2fr` on the grid.
+- **Photo set**: a gallery, not a grid; the grid is for layout and stops at 3 × 3. A project row (video and photos left, text right) is a 2-column grid whose media cell holds the embed and a gallery.
 
 ## Pages
 
@@ -139,7 +146,7 @@ Built into `site.css`, never per page:
 - light by default; `<html data-theme="auto">` opts into dark tokens under `prefers-color-scheme: dark`
 - fluid type with `clamp()`
 - `[data-inner]` max-width container with side gutters
-- grids collapse to one column at `max-width: 640px`
+- grids collapse to one column at `max-width: 640px`; galleries drop to 2 columns there and 1 at `max-width: 360px`
 - images `max-width: 100%`, embeds keep `aspect-ratio: var(--ratio, 16/9)`
 
 Preview presets: 1920×1080 (16:9 desktop), 1366×768 (laptop), 390×844 (iPhone 16e), 412×924 (Pixel 9).
@@ -150,7 +157,7 @@ Preview presets: 1920×1080 (16:9 desktop), 1366×768 (laptop), 390×844 (iPhone
 
 - **Which images**: images in `figure[data-block=image]`, plus legacy `a > img` whose link `href` ends in `.jpg .jpeg .png .gif .webp .avif`. An image wrapped in a link to anything else (a page) keeps its link. Unlinked block images get `tabindex="0"` so Enter/Space opens them.
 - **Source**: the link `href` when there is one (full size), else the image's `src`. Without JS, links still open the file.
-- **Set**: block images group by their nearest `[data-block=grid]`, else their `[data-block=band]`. Legacy images group by the nearest `.grid`, `.stack` or `.media`, else the closest `section`, `article` or `main`, else `body`.
+- **Set**: block images group by their nearest `[data-block=gallery]` or `[data-block=grid]`, else their `[data-block=band]`. Legacy images group by the nearest `.grid`, `.stack` or `.media`, else the closest `section`, `article` or `main`, else `body`.
 - **Opt out**: `data-lightbox="off"` on the image or any ancestor.
 - Modified clicks (Cmd/Ctrl/Shift/Alt, middle button) are left to the browser. The script does nothing when `<html>` has `data-pd-hash` (the pinedan editor iframe).
 
