@@ -119,7 +119,7 @@ describe("keymap.ts", () => {
     });
 
     it("groups every shipped shortcut", () => {
-      expect(groupKeymap(keymap).map(([group]) => group)).toEqual(["Anywhere", "Editor", "Editing text", "Command palette"]);
+      expect(groupKeymap(keymap).map(([group]) => group)).toEqual(["Anywhere", "Editor", "Blocks", "Editing text", "Command palette"]);
     });
   });
 });
