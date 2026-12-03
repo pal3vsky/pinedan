@@ -1,6 +1,6 @@
 import "./structure.css";
-import { useRef, useState } from "preact/hooks";
-import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Copy, CornerLeftUp, Grid3x3, Plus, Trash2, X, type IconNode } from "lucide";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Copy, CornerLeftUp, Grid3x3, Move, Plus, Trash2, X, type IconNode } from "lucide";
 import type { Align } from "../../kit/templates.ts";
 import { runCommand } from "../commands.ts";
 import { formatKeys } from "../keymap.ts";
@@ -24,11 +24,13 @@ import {
   spaceBand,
   target,
 } from "./actions.ts";
+import { ContextMenu, PickBanner } from "./context.tsx";
 import { InsertMenu } from "./insert.tsx";
 import { idOf, isFixed, isFlow, isKitPage, locatedChildren, locatedParent, nodeType, slotLine, slotOf, type Slot } from "./model.ts";
 import { expectSelection, frameDocument, notice, showNotice } from "./ops.ts";
 import { snippets } from "./snippets.ts";
-import { dragging, dropLine, hovered, menu, picker, relayout, tick } from "./state.ts";
+import { picking, startPick } from "./pick.ts";
+import { dragging, dropLine, editable, hovered, menu, picker, relayout, tick } from "./state.ts";
 
 type Box = { left: number; top: number; width: number; height: number };
 
@@ -63,7 +65,7 @@ function Button({ icon, label, keys, on, onClick }: { icon: IconNode; label: str
 
 function barWidth(element: Element): number {
   const type = nodeType(element);
-  const buttons = (isFixed(element) ? 1 : 5) + (canAlign(element) ? 3 : 0) + (type === "grid" ? 1 : 0) + (type === "band" ? 3 : 0) + (type !== "raw" && isFlow(locatedParent(element)) ? 1 : 0);
+  const buttons = (isFixed(element) ? 1 : 6) + (canAlign(element) ? 3 : 0) + (type === "grid" ? 1 : 0) + (type === "band" ? 3 : 0) + (type !== "raw" && isFlow(locatedParent(element)) ? 1 : 0);
   return 16 + labelOf(element).length * 7 + buttons * 27;
 }
 
@@ -94,6 +96,7 @@ function ActionBar({ element, bar }: { element: HTMLElement; bar: Bar }) {
     <div class="actionbar" style={px(bar.right === null ? { left: bar.left, top: bar.top } : { right: bar.right, top: bar.top })} role="toolbar" aria-label="Block actions">
       <span class="act-label">{labelOf(element)}</span>
       {parent && <Button icon={CornerLeftUp} label="Select parent" keys="Esc" onClick={() => select(parent)} />}
+      {!fixed && <Button icon={Move} label="Move to…" keys="M" onClick={() => startPick(element)} />}
       {!fixed && <Button icon={ArrowUp} label="Move up" keys="Alt+↑" onClick={() => moveBlock(-1, element)} />}
       {!fixed && <Button icon={ArrowDown} label="Move down" keys="Alt+↓" onClick={() => moveBlock(1, element)} />}
       {!fixed && <Button icon={Copy} label="Duplicate" keys="D" onClick={() => duplicateBlock(element)} />}
@@ -287,18 +290,22 @@ function Notice() {
 
 export function StructureOverlay({ enabled }: { enabled: boolean }) {
   tick.value;
+  useEffect(() => {
+    editable.value = enabled;
+  }, [enabled]);
+  const busy = dragging.value || !!picking.value;
   const document = frameDocument.value;
   const element = target.value;
   const frame = document && frameOf(document);
   const kit = !!document && isKitPage(document);
   const line = dropLine.value;
   const header = kit ? document!.querySelector<HTMLElement>("header[data-block=band][data-role=header]") : null;
-  const bar = frame && element?.isConnected && !dragging.value && !editingText.value ? barPlacement(element, frame) : null;
+  const bar = frame && element?.isConnected && !busy && !editingText.value ? barPlacement(element, frame) : null;
   return (
     <>
       {enabled && frame && (
         <div class="structure-layer" style={px(frame)}>
-          {kit && !dragging.value && gaps(document!, frame, [hovered.value, element])
+          {kit && !busy && gaps(document!, frame, [hovered.value, element])
               .filter((gap) => !underBar(bar, gap))
               .map((gap) => <GapButton key={gap.key} gap={gap} />)}
           {header && <HeaderHandle header={header} frame={frame} />}
@@ -308,6 +315,8 @@ export function StructureOverlay({ enabled }: { enabled: boolean }) {
       )}
       {enabled && <InsertMenu />}
       {enabled && <ResizePicker />}
+      {enabled && <ContextMenu />}
+      {enabled && <PickBanner />}
       <Notice />
     </>
   );

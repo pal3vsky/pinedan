@@ -157,6 +157,22 @@ try {
   check((await file()).includes('data-src="https://youtu.be/dQw4w9WgXcQ"'), "pasting a YouTube link inserts an embed block");
   await shot("06c-media-in-cells");
 
+  await frame.locator('[data-block="cell"] [data-block="image"] img').click({ button: "right" });
+  await page.locator(".context-menu").waitFor();
+  check((await page.locator(".context-title").textContent()) === "image", "right-click opens the image's menu");
+  await shot("06d-context-menu");
+  await page.locator('.context-menu .insert-item:has-text("Move to")').click();
+  await page.locator(".pick-banner").waitFor();
+  const destination = await frameBox(frame.locator('[data-block="cell"] [data-block="text"]').nth(1));
+  await page.mouse.move(destination.x + 20, destination.y + destination.height - 2);
+  await page.locator(".drop-line").waitFor();
+  await shot("06e-move-to");
+  await settled(() => page.mouse.click(destination.x + 20, destination.y + destination.height - 2));
+  html = await file();
+  check(/<div data-block="cell">\n\s+<div data-block="text"><p>New text<\/p><\/div>\n\s+<figure data-block="image">/.test(html), "Move to puts the image into the clicked cell");
+  check(!(await page.locator(".pick-banner").count()), "the move ends pick mode");
+  await shot("06f-moved-image");
+
   await selectBlock(frame.locator('[data-block="cell"] [data-block="text"] p').first());
   await page.locator(".actionbar").waitFor();
   check((await page.locator(".act-label").textContent()) === "text", "the action bar acts on the text block around the paragraph");
@@ -281,6 +297,18 @@ try {
   await settled(() => page.keyboard.press("d"));
   check(((await file("benslop/work/pax.html")).match(/<p class="meta"/g) ?? []).length === 2, "d duplicates raw markup");
   await shot("20-legacy-edited");
+
+  await frame.locator(".grid img").nth(2).click({ button: "right" });
+  await page.locator(".context-menu").waitFor();
+  check((await page.locator(".context-title").textContent()) === "image", "right-click on an old-style image targets its link as an image");
+  await page.keyboard.press("Escape");
+  check(!(await page.locator(".context-menu").count()), "Esc closes the menu");
+  await page.keyboard.press("m");
+  await page.locator(".pick-banner").waitFor();
+  const heading = await frameBox(frame.locator("article h1"));
+  await settled(() => page.mouse.click(heading.x + 10, heading.y + 2));
+  check(order(await file("benslop/work/pax.html"), "06203-rthibodeau.jpg", "<h1>PAX</h1>"), "M then a click moves an old-style image out of its grid");
+  await shot("21-legacy-image-moved");
 
   const diff = await site.diff();
   await Bun.write(join(shots, "changes.diff"), diff);

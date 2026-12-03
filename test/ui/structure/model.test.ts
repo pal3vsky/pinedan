@@ -31,6 +31,8 @@ import {
   slotPath,
   slotPlace,
   flowTypes,
+  pickSlot,
+  contextTarget,
 } from "../../../src/ui/structure/model.ts";
 
 const kit = await Bun.file(`${import.meta.dir}/../../core/fixtures/blocks.html`).text();
@@ -426,6 +428,55 @@ describe("model.ts", () => {
       const empty = one(page, "[data-block=spacer]");
       box(empty, 100, 50, 0, 40);
       expect(slotLine({ parent: empty, index: 0 })).toEqual({ left: 0, width: 40, y: 125 });
+    });
+  });
+
+  describe("pickSlot", () => {
+    const page = load(kit);
+    const tree = domTree(page);
+    const picture = one(page, "[data-block=image]");
+    const heading = one(page, "section [data-block=text]");
+    box(heading, 0, 80);
+    box(one(page, "h2"), 0, 40);
+
+    it("climbs from the clicked markup to the nearest valid spot", () => {
+      expect(pickSlot(tree, picture, one(page, "h2"), 70)).toEqual({ parent: one(page, "section [data-inner]"), index: 1 });
+    });
+
+    it("refuses clicks on the block itself", () => {
+      expect(pickSlot(tree, picture, one(page, "img"), 10)).toBeNull();
+    });
+
+    it("refuses when nothing up the chain accepts it", () => {
+      expect(pickSlot(tree, one(page, "[data-block=grid]"), one(page, "body"), 10)).toBeNull();
+    });
+
+    it("moves raw markup next to raw markup", () => {
+      const legacyPage = load(`<!doctype html><html><head></head><body><main><h1>A</h1><div class="grid"><a href="a.jpg"><img src="a.jpg"></a><a href="b.jpg"><img src="b.jpg"></a></div></main></body></html>`);
+      const link = one(legacyPage, "a", 1);
+      const title = one(legacyPage, "h1");
+      box(title, 0, 40);
+      expect(pickSlot(domTree(legacyPage), link, title, 30)).toEqual({ parent: one(legacyPage, "main"), index: 1 });
+      expect(pickSlot(domTree(legacyPage), link, title, 5)).toEqual({ parent: one(legacyPage, "main"), index: 0 });
+      box(one(legacyPage, "a"), 50, 40);
+      expect(pickSlot(domTree(legacyPage), link, one(legacyPage, "a"), 80)).toBeNull();
+      expect(pickSlot(domTree(legacyPage), link, one(legacyPage, "a"), 60)).toEqual({ parent: one(legacyPage, ".grid"), index: 0 });
+      expect(pickSlot(domTree(legacyPage), link, one(legacyPage, "img"), 60)).toEqual({ parent: one(legacyPage, ".grid"), index: 0 });
+    });
+  });
+
+  describe("contextTarget", () => {
+    it("picks the link around a lone raw image", () => {
+      const legacyPage = load(`<!doctype html><html><head></head><body><main><a href="a.jpg"><img src="a.jpg"></a><a href="x">see <img src="b.jpg"></a><p><img src="c.jpg"></p></main></body></html>`);
+      expect(contextTarget(one(legacyPage, "img"))).toBe(one(legacyPage, "a"));
+      expect(contextTarget(one(legacyPage, "img", 1))).toBe(one(legacyPage, "img", 1));
+      expect(contextTarget(one(legacyPage, "img", 2))).toBe(one(legacyPage, "img", 2));
+    });
+
+    it("uses the kit block for kit images and other markup", () => {
+      expect(contextTarget(one(document, "img"))).toBe(image);
+      expect(contextTarget(one(document, "h2"))).toBe(title);
+      expect(contextTarget(null)).toBeNull();
     });
   });
 });
