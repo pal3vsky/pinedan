@@ -136,12 +136,19 @@ Links to `site.css`, `theme.css`, `site.js`, images and other pages are relative
 ```
 
   Self-hosted fonts work the same way with `@font-face { font-family: "Name"; src: url("fonts/name.woff2") format("woff2"); font-display: swap; }`; the URL is relative to `theme.css`.
+- Several looks in one site: a page whose `<body>` has `data-theme="name"` takes its tokens from `[data-theme="name"] { … }` in `theme.css`, laid over `:root`. The theme panel reads and writes the tokens of the open page's look (in `[data-theme="name"]` rules that hold only declarations; it adds one when missing). Rules for one look go under its selector too.
 - Dark tokens for `<html data-theme="auto">` live in `site.css` under `:root[data-theme="auto"]`, which outranks a plain `:root`; a theme that wants its own dark colours writes the same selector inside `@media (prefers-color-scheme: dark)`.
+
+## Adopting a legacy site
+
+`pinedan adopt <siteDir> [--plan] [--drop-legacy-css] [--theme <name|file.css>]` adopts every page (the same steps as the editor's Adopt command), writes `site.css` and `site.js`, creates `theme.css` when missing (from `--theme`: a bundled theme in `src/kit/themes/` by name, or any css file) and links it on every page, then prints each page's steps. `--plan` prints only. `--drop-legacy-css` removes each page's own local stylesheets (remote fonts stay). When the pages use more than one legacy stylesheet, each page's `<body>` is marked `data-theme="<look>"`, named after its stylesheet (`classic.css` → `classic`, `benslop/style.css` → `benslop`). Running it again changes nothing.
+
+Besides blocks, adopt keeps what the legacy markup says about layout: `row wide` / `row third` / `about` columns become `--columns`, a body header or footer with two or three children becomes `data-layout="split"`, `.meta` / `.quiet` lines become `data-tone="muted"` text, the classic header is centered, and a `nav` of ← / → links becomes the pager grid.
 
 ## Responsive
 
 Built into `site.css`, never per page:
-- theme tokens on `:root` (defaults in `site.css`, overrides in `theme.css`): `--font-body`, `--font-heading`, `--color-text`, `--color-muted`, `--color-line`, `--color-bg`, `--color-accent`, `--max-width`, `--measure`, `--gutter`, `--gap`, spacing `--space-1`…`--space-6`, type `--text-sm`, `--text-base`, `--text-h1`…`--text-h3`
+- theme tokens on `:root` (defaults in `site.css`, overrides in `theme.css`): `--font-body`, `--font-heading`, `--color-text`, `--color-muted`, `--color-line`, `--color-bg`, `--color-accent`, `--max-width`, `--measure`, `--gutter`, `--gap`, spacing `--space-1`…`--space-6`, type `--text-sm`, `--text-base`, `--text-h1`…`--text-h3`, line height `--leading`
 - every kit rule is wrapped in `:where()` (zero specificity), so a site overrides anything with a plain selector or by redefining tokens
 - light by default; `<html data-theme="auto">` opts into dark tokens under `prefers-color-scheme: dark`
 - fluid type with `clamp()`

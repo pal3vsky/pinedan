@@ -11,7 +11,7 @@
 <script src="../../site.js" defer></script>
 </head>
 <body>
-<header class="site" data-block="band" data-role="header">
+<header class="site" data-block="band" data-role="header" data-layout="split">
   <div data-inner>
   <div data-block="text"><p><a class="name" href=".././">dan freder</a></p></div>
   <nav data-block="tabs">
@@ -23,10 +23,8 @@
 <main>
 <article class="work" data-block="band">
 <div data-inner>
-<div data-block="text">
-<h1>DF</h1>
-<p class="meta">2014–present</p>
-</div>
+<div data-block="text"><h1>DF</h1></div>
+<div data-block="text" data-tone="muted"><p class="meta">2014–present</p></div>
 <div class="text" data-block="text">
 <p>An audiovisual collaboration with saxophonist Dustin Finer.</p>
 <p>Equal parts music and light, DF visually synthesizes the hypnotic sounds of looped saxophone in real-time with light installations and generative projection-mapped visuals.</p>
@@ -40,11 +38,18 @@
 </article>
 <section data-block="band">
 <div data-inner>
-<nav class="pager"><a href="delineate.html">← Delineate</a><a href="cancer-has-structure.html">Cancer Has Structure →</a></nav>
+<div class="pager" data-block="grid" data-cols="2" data-stack="never">
+  <div data-block="cell">
+    <div data-block="text" data-tone="muted"><p><a href="delineate.html">← Delineate</a></p></div>
+  </div>
+  <div data-block="cell" data-align="right">
+    <div data-block="text" data-tone="muted"><p><a href="cancer-has-structure.html">Cancer Has Structure →</a></p></div>
+  </div>
+</div>
 </div>
 </section>
 </main>
-<footer class="site" data-block="band" data-role="footer">
+<footer class="site" data-block="band" data-role="footer" data-layout="split">
   <div data-inner>
   <div data-block="text"><p><span>freder [dot] daniel [at] gmail [dotcom]</span></p></div>
   <div data-block="text"><p><span>Montréal</span></p></div>
