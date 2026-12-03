@@ -9,15 +9,19 @@ export type ServerOptions = {
   shell?: HTMLBundle;
   inject?: string;
   assets?: Record<string, () => Promise<Response>>;
+  routes?: RouteTable;
 };
+
+export type RouteTable = Record<string, Partial<Record<"GET" | "POST", (req: Request) => Promise<Response>>>>;
 
 function failure(error: unknown): Response {
   if (error instanceof SourceError) return Response.json({ error: error.message }, { status: 409 });
   throw error;
 }
 
-export function startServer({ site, port, shell, inject, assets = {} }: ServerOptions) {
-  const routes: Record<string, HTMLBundle | Partial<Record<"GET" | "POST", (req: Request) => Promise<Response>>>> = {
+export function startServer({ site, port, shell, inject, assets = {}, routes: extra = {} }: ServerOptions) {
+  const routes: Record<string, HTMLBundle | RouteTable[string]> = {
+    ...extra,
     ...Object.fromEntries(Object.entries(assets).map(([path, handler]) => [path, { GET: handler }])),
     "/__pinedan/api/pages": { GET: async () => Response.json(await site.pages()) },
     "/__pinedan/api/diff": { GET: async () => new Response(await site.diff()) },
