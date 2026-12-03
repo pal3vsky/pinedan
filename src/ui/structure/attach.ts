@@ -9,6 +9,7 @@ const style = `
 `;
 
 let detach: (() => void) | null = null;
+let observer: ResizeObserver | null = null;
 
 function startDrag(document: Document) {
   const dnd = frameDnd(document);
@@ -18,6 +19,7 @@ function startDrag(document: Document) {
 export function attachStructure(document: Document) {
   detach?.();
   detach = null;
+  observer?.disconnect();
   frameDocument.value = document;
   hovered.value = null;
   menu.value = null;
@@ -31,7 +33,7 @@ export function attachStructure(document: Document) {
   });
   document.addEventListener("scroll", relayout, true);
   window.addEventListener("resize", relayout);
-  const observer = new window.ResizeObserver(relayout);
+  observer = new window.ResizeObserver(relayout);
   observer.observe(document.documentElement);
   if (document.body) observer.observe(document.body);
   document.addEventListener("input", relayout);
