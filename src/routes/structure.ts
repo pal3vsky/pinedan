@@ -2,7 +2,7 @@ import { parseFragment } from "parse5";
 import type { DefaultTreeAdapterMap } from "parse5";
 import { blockPath, blockTree, blockType, blocks, validateInsert, type BlockNode, type NodeType } from "../core/blocks.ts";
 import type { Site } from "../core/site.ts";
-import { SourceError, hashSource } from "../core/source.ts";
+import { SourceError } from "../core/source.ts";
 import {
   duplicateElement,
   insertHtml,
@@ -81,11 +81,7 @@ export function routes(site: Site): Record<string, Partial<Record<"GET" | "POST"
       POST: async (req) => {
         const { file, hash, op } = (await req.json()) as StructureRequest;
         try {
-          const before = await site.read(file);
-          if (hashSource(before) !== hash) throw new SourceError("file changed on disk, reload the page");
-          const after = applyOp(before, op);
-          if (after !== before) await Bun.write(site.resolve(file), after);
-          return Response.json({ file, hash: hashSource(after) });
+          return Response.json(await site.transform(file, hash, (html) => applyOp(html, op)));
         } catch (error) {
           if (error instanceof SourceError) return Response.json({ error: error.message }, { status: 409 });
           throw error;

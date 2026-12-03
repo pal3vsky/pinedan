@@ -94,6 +94,12 @@ describe("structure.ts", () => {
       expect(await response.json()).toEqual({ file: "index.html", hash: hashSource(after) });
     });
 
+    it("records the op so it can be undone", async () => {
+      await post({ file: "index.html", hash: hashSource(kit), op: { kind: "remove", id: image } });
+      await site.undo();
+      expect(await site.read("index.html")).toBe(kit);
+    });
+
     it("leaves the file untouched when the op changes nothing", async () => {
       const response = await post({ file: "index.html", hash: hashSource(kit), op: { kind: "style", id: flow, prop: "--x", value: null } });
       expect(await response.json()).toEqual({ file: "index.html", hash: hashSource(kit) });
