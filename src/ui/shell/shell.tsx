@@ -16,6 +16,10 @@ import { Inspector } from "../media/inspector.tsx";
 import { MediaButton, MediaLayer } from "../media/media.tsx";
 import { TabsButton, loadTabs } from "../pages/tabs.tsx";
 import { PublishButton, refreshPublishSoon, startPublishPolling } from "../publish/publish.tsx";
+import { attachStructure } from "../structure/attach.ts";
+import { registerStructureCommands } from "../structure/commands.ts";
+import { connect, trackRequests } from "../structure/ops.ts";
+import { StructureOverlay } from "../structure/overlay.tsx";
 import { Icon } from "./icon.tsx";
 import { Palette, mac, paletteMode, togglePalette } from "./palette.tsx";
 
@@ -102,6 +106,7 @@ function frameLoaded() {
   if (keepScroll?.file === file) document.defaultView?.scrollTo(0, keepScroll.y);
   keepScroll = null;
   select(keep && mode.value === "edit" ? document.querySelector<HTMLElement>(`[data-pd="${keep}"]`) : null);
+  attachStructure(document);
   document.addEventListener("keydown", hotkey);
   document.addEventListener("mouseover", (event) => {
     hint.value = mode.peek() === "edit" && (event.target as Node).nodeType === 1 ? describeTarget(event.target as Element) : "";
@@ -213,6 +218,7 @@ function Stage() {
           style={responsive ? {} : { width: `${fit.width}px`, height: `${fit.height}px`, transform: `scale(${fit.scale})` }}
         />
       </div>
+      <StructureOverlay enabled={mode.value === "edit"} />
     </main>
   );
 }
@@ -301,6 +307,9 @@ effect(() => {
     registerCommand({ id: `page.open.${name}`, title: name, section: "Page", keywords: ["go", "open"], run: () => openPage(name) });
 });
 
+trackRequests();
+connect({ say, changed: () => void refreshDiff() });
+registerStructureCommands();
 addEventListener("keydown", hotkey);
 document.addEventListener("mouseover", (event) => (hint.value = (event.target as Node).nodeType === 1 ? describeControl(event.target as Element) : ""));
 addEventListener("paste", handlePaste);

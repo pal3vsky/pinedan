@@ -11,6 +11,12 @@ export const keymap: KeyEntry[] = [
   { keys: "Mod+Z", title: "Undo the last saved edit", group: "Editor" },
   { keys: "Esc", title: "Select parent, then deselect", group: "Editor" },
   { keys: "E", title: "Toggle edit / browse", group: "Editor" },
+  { keys: "I", title: "Insert a block", group: "Blocks" },
+  { keys: "D", title: "Duplicate the selected block", group: "Blocks" },
+  { keys: "Del", title: "Delete the selected block (Backspace too)", group: "Blocks" },
+  { keys: "Alt+↑", title: "Move the selected block up", group: "Blocks" },
+  { keys: "Alt+↓", title: "Move the selected block down", group: "Blocks" },
+  { keys: "Drag", title: "Reorder a block; drag the header's bottom edge to resize it", group: "Blocks" },
   ...devices.map((device, index) => ({ keys: String(index + 1), title: `Device: ${device.name}`, group: "Editor" })),
   { keys: "Click", title: "Select a block; click text to edit it in place", group: "Editor" },
   { keys: "Mod+B", title: "Bold", group: "Editing text" },
@@ -39,17 +45,22 @@ export function keyCommand(event: KeyLike, typing: boolean): string | null {
   if (mod && !event.altKey && key === "/") return "help.show";
   if (typing) return null;
   if (mod && !event.altKey && !event.shiftKey && key === "z") return "history.undo";
+  if (event.altKey && !mod && !event.shiftKey && event.key === "ArrowUp") return "structure.up";
+  if (event.altKey && !mod && !event.shiftKey && event.key === "ArrowDown") return "structure.down";
   if (mod || event.altKey) return null;
   if (event.key === "Escape") return "selection.parent";
   if (event.key === "?") return "help.show";
   if (event.shiftKey) return null;
   if (key === "e") return "mode.toggle";
+  if (key === "i") return "structure.insert";
+  if (key === "d") return "structure.duplicate";
+  if (event.key === "Delete" || event.key === "Backspace") return "structure.delete";
   const device = /^[1-9]$/.test(event.key) ? devices[Number(event.key) - 1] : undefined;
   return device ? `device.${device.id}` : null;
 }
 
 export function formatKeys(keys: string, mac: boolean): string {
-  return keys.replaceAll("Mod+", mac ? "⌘" : "Ctrl+");
+  return keys.replaceAll("Mod+", mac ? "⌘" : "Ctrl+").replaceAll("Alt+", mac ? "⌥" : "Alt+");
 }
 
 export function groupKeymap(entries: KeyEntry[]): [string, KeyEntry[]][] {

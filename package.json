@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@atlaskit/pragmatic-drag-and-drop": "^4.0.0",
     "@preact/signals": "^2.11.4",
     "@tiptap/core": "^3.35.1",
     "@tiptap/extension-link": "3.35.1",

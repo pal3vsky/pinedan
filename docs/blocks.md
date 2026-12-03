@@ -76,7 +76,7 @@ Formatting (what `templates.ts` writes, so structural edits can splice predictab
 
 | Block | Element | Data | Notes |
 |---|---|---|---|
-| band | `header` / `section` / `footer` | `data-role`, `data-layout="split"`, `data-align`, `data-gutter="none"`, `style="--band-h"` (header, a min-height; content vertically centered), `--band-bg` | `data-inner` is the max-width container, centered unless the band's `data-align` is `left` or `right`; `data-gutter="none"` drops its side padding (a band inside a body the theme already pads) |
+| band | `header` / `section` / `footer` | `data-role`, `data-layout="split"`, `data-align`, `data-gutter="none"`, `data-space` (`s` / `m` / `l` vertical padding), `style="--band-h"` (header, a min-height; content vertically centered), `--band-bg` | `data-inner` is the max-width container, centered unless the band's `data-align` is `left` or `right`; `data-gutter="none"` drops its side padding (a band inside a body the theme already pads) |
 | text | `div` | `data-align`, `data-tone="muted"` | inner HTML subset: `p h1 h2 h3 strong em u small a br ul ol li`; edited in place with Tiptap |
 | image | `figure` | `data-align` | `img` with `src alt loading`; optional wrapping `a`; optional `figcaption` |
 | embed | `div` (iframe) or `a` (`data-kind="link"`) | `data-src` = URL the user pasted, `--ratio` | providers: YouTube, Vimeo, SoundCloud, Bandcamp, generic site |

@@ -3,6 +3,7 @@ import { relative } from "node:path";
 import { Site } from "./core/site.ts";
 import { ScaffoldError, createSite, parseNewArgs, updateKit } from "./kit/scaffold.ts";
 import { routes as adoptRoutes } from "./routes/adopt.ts";
+import { routes as layoutRoutes } from "./routes/layout.ts";
 import { routes as mediaRoutes } from "./routes/media.ts";
 import { routes as publishRoutes } from "./routes/publish.ts";
 import { routes as richtextRoutes } from "./routes/richtext.ts";
@@ -30,7 +31,7 @@ async function refreshKit(args: string[]) {
 function serve(root: string) {
   const port = Number(Bun.env.PORT ?? 8100);
   const site = new Site(root);
-  const server = startServer({ site, port, shell, routes: { ...publishRoutes(site), ...tabsRoutes(site), ...mediaRoutes(site), ...structureRoutes(site), ...richtextRoutes(site), ...adoptRoutes(site) } });
+  const server = startServer({ site, port, shell, routes: { ...publishRoutes(site), ...tabsRoutes(site), ...mediaRoutes(site), ...structureRoutes(site), ...richtextRoutes(site), ...adoptRoutes(site), ...layoutRoutes(site) } });
   const url = `${server.url}__pinedan/`;
   console.log(`pinedan editing ${root} at ${url}`);
   if (!Bun.argv.includes("--no-open")) Bun.spawn(["open", url]);

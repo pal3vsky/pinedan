@@ -55,6 +55,22 @@ describe("keymap.ts", () => {
       expect(keyCommand(key("?", { shiftKey: true }), false)).toBe("help.show");
     });
 
+    it("maps block keys when not typing", () => {
+      expect(keyCommand(key("i"), false)).toBe("structure.insert");
+      expect(keyCommand(key("d"), false)).toBe("structure.duplicate");
+      expect(keyCommand(key("Delete"), false)).toBe("structure.delete");
+      expect(keyCommand(key("Backspace"), false)).toBe("structure.delete");
+      expect(keyCommand(key("Backspace"), true)).toBeNull();
+    });
+
+    it("moves blocks with Alt and the up and down arrows", () => {
+      expect(keyCommand(key("ArrowUp", { altKey: true }), false)).toBe("structure.up");
+      expect(keyCommand(key("ArrowDown", { altKey: true }), false)).toBe("structure.down");
+      expect(keyCommand(key("ArrowDown", { altKey: true }), true)).toBeNull();
+      expect(keyCommand(key("ArrowDown", { altKey: true, metaKey: true }), false)).toBeNull();
+      expect(keyCommand(key("ArrowUp"), false)).toBeNull();
+    });
+
     it("maps number keys to device presets", () => {
       expect(["1", "2", "3", "4", "5"].map((digit) => keyCommand(key(digit), false))).toEqual([
         "device.responsive",
@@ -78,13 +94,15 @@ describe("keymap.ts", () => {
   });
 
   describe("formatKeys", () => {
-    it("uses the command symbol on mac", () => {
+    it("uses the command and option symbols on mac", () => {
       expect(formatKeys("Mod+K", true)).toBe("⌘K");
+      expect(formatKeys("Alt+↑", true)).toBe("⌥↑");
     });
 
     it("uses Ctrl elsewhere", () => {
       expect(formatKeys("Mod+Z", false)).toBe("Ctrl+Z");
       expect(formatKeys("Esc", false)).toBe("Esc");
+      expect(formatKeys("Alt+↓", false)).toBe("Alt+↓");
     });
   });
   describe("groupKeymap", () => {
