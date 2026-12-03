@@ -1,7 +1,38 @@
 {
   "name": "pinedan",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
-  "module": "src/index.ts"
+  "dependencies": {
+    "@atlaskit/pragmatic-drag-and-drop": "^4.0.0",
+    "@preact/signals": "^2.11.4",
+    "@tiptap/core": "^3.35.1",
+    "@tiptap/extension-link": "3.35.1",
+    "@tiptap/extension-text-align": "^3.35.1",
+    "@tiptap/pm": "^3.35.1",
+    "@tiptap/starter-kit": "^3.35.1",
+    "entities": "^9.0.0",
+    "lucide": "^1.86.0",
+    "magic-string": "^1.4.5",
+    "parse5": "^8.1.1",
+    "preact": "^11.2.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "happy-dom": "^21.0.4",
+    "playwright-core": "^1.65.2"
+  },
+  "bin": {
+    "pinedan": "src/cli.ts"
+  },
+  "scripts": {
+    "dev": "bun --watch src/cli.ts",
+    "test": "bun test --coverage",
+    "e2e": "bun test/e2e/shell.e2e.ts",
+    "e2e:rebuild": "bun test/e2e/rebuild.e2e.ts",
+    "e2e:panels": "bun test/e2e/panels.e2e.ts",
+    "e2e:migration": "bun test/e2e/migration.e2e.ts",
+    "e2e:migrated": "bun test/e2e/migrated.e2e.ts",
+    "e2e:all": "bun test/e2e/all.ts"
+  }
 }

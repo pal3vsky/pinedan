@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kit showcase, short header</title>
+<link rel="stylesheet" href="site.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<header data-block="band" data-role="header" data-align="center">
+  <div data-inner>
+    <div data-block="text"><p><strong><a href="showcase.html">pinedan kit</a></strong></p></div>
+    <nav data-block="tabs">
+      <a href="showcase.html">showcase</a>
+      <a href="showcase-short.html" aria-current="page">short header</a>
+      <a href="dan-pax.html">pax rebuild</a>
+      <a href="#grids">grids</a>
+      <a href="#galleries">galleries</a>
+      <a href="#embeds">embeds &amp; links</a>
+    </nav>
+  </div>
+</header>
+<main>
+<section data-block="band">
+  <div data-inner>
+    <div data-block="text"><h1>Every block, one page</h1><p>This page is built only from <strong>pinedan kit</strong> templates. It checks <em>text</em>, <u>underline</u>, <a href="#grids">links</a>, and lists:</p><ul><li>bands and alignment</li><li>grids 1×1 to 3×3</li><li>images, embeds, spacers, dividers</li></ul><p>Averyveryverylongwordwithoutanybreaksthatshouldwrapinsteadofscrollingonphones.</p></div>
+    <figure data-block="image"><a href="images/wide.svg"><img src="images/wide.svg" alt="Wide placeholder" loading="lazy"></a><figcaption>A linked image with a caption</figcaption></figure>
+    <figure data-block="image"><img src="images/tall.svg" alt="Tall placeholder" loading="lazy"></figure>
+    <figure data-block="image" data-align="center"><img src="images/small.svg" alt="Small placeholder" loading="lazy"><figcaption>Image aligned center</figcaption></figure>
+    <figure data-block="image" data-align="right"><img src="images/small.svg" alt="Small placeholder" loading="lazy"><figcaption>Image aligned right</figcaption></figure>
+    <div data-block="text" data-align="right"><p>Right-aligned text block inside a left band.</p></div>
+    <div data-block="spacer" style="--size: 48px"></div>
+    <hr data-block="divider">
+  </div>
+</section>
+<section data-block="band" data-align="left" style="--band-bg: #f6f6f4">
+  <div data-inner>
+    <div data-block="text"><h2>Band aligned left</h2><p>Text and child blocks follow the band. A short line.</p></div>
+    <figure data-block="image"><img src="images/small.svg" alt="Small placeholder" loading="lazy"></figure>
+    <a data-block="embed" data-kind="link" href="https://example.com/a/very/long/path/that/should/wrap">example.com link card</a>
+    <nav data-block="tabs">
+      <a href="showcase.html" aria-current="page">showcase</a>
+      <a href="showcase-short.html">short header</a>
+      <a href="dan-pax.html">pax rebuild</a>
+    </nav>
+  </div>
+</section>
+</main>
+<footer data-block="band" data-role="footer">
+  <div data-inner>
+    <div data-block="text"><p>Montréal · freder [dot] daniel [at] gmail [dotcom]</p></div>
+  </div>
+</footer>
+</body>
+</html>

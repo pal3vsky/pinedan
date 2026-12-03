@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kit</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header data-block="band" data-role="header" style="--band-h: 120px">
+  <div data-inner>
+    <div data-block="text"><p><a href="./">dan freder</a></p></div>
+    <nav data-block="tabs">
+      <a href="./" aria-current="page">installation</a>
+      <a href="photo--video.html">photo &amp; video</a>
+    </nav>
+  </div>
+</header>
+<main>
+<section data-block="band" data-align="center">
+  <div data-inner>
+    <div data-block="text"><h2>Title</h2><p>Body with <strong>rich</strong> text.</p></div>
+    <div data-block="grid" data-cols="3">
+      <div data-block="cell">
+        <figure data-block="image"><img src="images/x/a.jpg" alt="a" loading="lazy"></figure>
+      </div>
+      <div data-block="cell">
+        <div data-block="embed" data-src="https://youtu.be/ID" style="--ratio: 16/9">
+          <iframe src="https://www.youtube-nocookie.com/embed/ID" title="video" loading="lazy" allowfullscreen></iframe>
+        </div>
+      </div>
+      <div data-block="cell"><a data-block="embed" data-kind="link" href="https://example.com">example.com</a></div>
+    </div>
+    <div data-block="spacer" style="--size: 48px"></div>
+    <hr data-block="divider">
+  </div>
+</section>
+</main>
+<footer data-block="band" data-role="footer"><div data-inner><div data-block="text"><p>Montréal</p></div></div></footer>
+</body>
+</html>
