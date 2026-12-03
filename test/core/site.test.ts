@@ -95,6 +95,48 @@ describe("site.ts", () => {
     });
   });
 
+  describe("Site.commit", () => {
+    it("writes, creates and deletes several files as one undo step", async () => {
+      const changed = await site.commit("index.html", { "index.html": "a", "new.html": "b", "work/a.html": null });
+      expect(changed).toEqual(["index.html", "new.html", "work/a.html"]);
+      expect(await Bun.file(join(root, "work/a.html")).exists()).toBe(false);
+      expect(await site.read("new.html")).toBe("b");
+      expect(await site.undo()).toEqual({ file: "index.html", hash: hashSource(page) });
+      expect(await site.read("index.html")).toBe(page);
+      expect(await site.read("work/a.html")).toBe(page);
+      expect(await Bun.file(join(root, "new.html")).exists()).toBe(false);
+    });
+
+    it("skips files that would not change", async () => {
+      expect(await site.commit("index.html", { "index.html": page })).toEqual([]);
+      expect(site.canUndo).toBe(false);
+    });
+
+    it("refuses to undo when any of the files changed elsewhere", async () => {
+      await site.commit("index.html", { "index.html": "a", "work/a.html": "b" });
+      await Bun.write(join(root, "work/a.html"), "changed");
+      await expect(site.undo()).rejects.toThrow("undo history cleared");
+      expect(await site.read("index.html")).toBe("a");
+    });
+
+    it("reports an empty hash when the primary file was created and undone", async () => {
+      await site.commit("made.html", { "made.html": "x" });
+      expect(await site.undo()).toEqual({ file: "made.html", hash: "" });
+    });
+  });
+
+  describe("Site.transform", () => {
+    it("applies an arbitrary edit after the hash check", async () => {
+      const result = await site.transform("index.html", hashSource(page), (html) => html.replace("Hello", "Yo"));
+      expect(await site.read("index.html")).toBe(page.replace("Hello", "Yo"));
+      expect(result.hash).toBe(hashSource(page.replace("Hello", "Yo")));
+    });
+
+    it("refuses a stale hash", async () => {
+      await expect(site.transform("index.html", "stale", (html) => html)).rejects.toThrow("file changed on disk");
+    });
+  });
+
   describe("Site.diff", () => {
     it("is empty outside a git repository", async () => {
       expect(await site.diff()).toBe("");

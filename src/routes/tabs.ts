@@ -1,4 +1,3 @@
-import { rm } from "node:fs/promises";
 import type { Site } from "../core/site.ts";
 import { SourceError } from "../core/source.ts";
 import { addTab, readTabs, removeTab, renamePage, renameTab, reorderTabs, syncTabs, type Files, type TabsChange } from "../core/tabs.ts";
@@ -48,9 +47,9 @@ export function routes(site: Site): Record<string, Partial<Record<"GET" | "POST"
         try {
           const op = (await req.json()) as TabsOp;
           const change = applyTabsOp(await readPages(site), op);
-          for (const path of [...Object.keys(change.files), ...change.deleted]) site.resolve(path);
-          for (const [path, html] of Object.entries(change.files)) await Bun.write(site.resolve(path), html);
-          for (const path of change.deleted) await rm(site.resolve(path));
+          const files: Record<string, string | null> = { ...change.files, ...Object.fromEntries(change.deleted.map((path) => [path, null])) };
+          for (const path of Object.keys(files)) site.resolve(path);
+          await site.commit(Object.keys(change.files)[0] ?? change.deleted[0] ?? "index.html", files);
           return Response.json({ changed: Object.keys(change.files), deleted: change.deleted, inbound: change.inbound });
         } catch (error) {
           return failure(error);

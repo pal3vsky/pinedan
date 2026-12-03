@@ -1,3 +1,4 @@
+import { rm } from "node:fs/promises";
 import { join, normalize, relative, resolve } from "node:path";
 import { SourceError, editAttribute, editTexts, hashSource } from "./source.ts";
 
@@ -15,9 +16,11 @@ function applyChange(html: string, change: Change): string {
     : editAttribute(html, change.id, change.name, change.value);
 }
 
+type Write = { file: string; before: string | null; after: string | null };
+
 export class Site {
   readonly root: string;
-  private history: { file: string; before: string; after: string }[] = [];
+  private history: { file: string; writes: Write[] }[] = [];
 
   constructor(root: string) {
     this.root = resolve(root);
@@ -27,6 +30,35 @@ export class Site {
     const path = resolve(join(this.root, normalize(file)));
     if (relative(this.root, path).startsWith("..")) throw new SourceError(`outside site: ${file}`);
     return path;
+  }
+
+  private async current(file: string): Promise<string | null> {
+    const handle = Bun.file(this.resolve(file));
+    return (await handle.exists()) ? handle.text() : null;
+  }
+
+  private async put(file: string, html: string | null) {
+    if (html === null) await rm(this.resolve(file), { force: true });
+    else await Bun.write(this.resolve(file), html);
+  }
+
+  async commit(file: string, files: Record<string, string | null>): Promise<string[]> {
+    const writes: Write[] = [];
+    for (const [path, after] of Object.entries(files)) {
+      const before = await this.current(path);
+      if (before !== after) writes.push({ file: path, before, after });
+    }
+    for (const write of writes) await this.put(write.file, write.after);
+    if (writes.length) this.history.push({ file, writes });
+    return writes.map((write) => write.file);
+  }
+
+  async transform(file: string, hash: string, edit: (html: string) => string): Promise<EditResult> {
+    const before = await this.read(file);
+    if (hashSource(before) !== hash) throw new SourceError("file changed on disk, reload the page");
+    const after = edit(before);
+    await this.commit(file, { [file]: after });
+    return { file, hash: hashSource(after) };
   }
 
   async read(file: string): Promise<string> {
@@ -53,27 +85,22 @@ export class Site {
     return this.applyAll(file, hash, [change as Change]);
   }
 
-  async applyAll(file: string, hash: string, changes: Change[]): Promise<EditResult> {
-    const before = await this.read(file);
-    if (hashSource(before) !== hash) throw new SourceError("file changed on disk, reload the page");
-    const after = changes.reduce(applyChange, before);
-    if (after !== before) {
-      await Bun.write(this.resolve(file), after);
-      this.history.push({ file, before, after });
-    }
-    return { file, hash: hashSource(after) };
+  applyAll(file: string, hash: string, changes: Change[]): Promise<EditResult> {
+    return this.transform(file, hash, (html) => changes.reduce(applyChange, html));
   }
 
   async undo(): Promise<EditResult | null> {
     const last = this.history.pop();
     if (!last) return null;
-    const current = await this.read(last.file);
-    if (current !== last.after) {
-      this.history.length = 0;
-      throw new SourceError("file changed on disk, undo history cleared");
+    for (const write of last.writes) {
+      if ((await this.current(write.file)) !== write.after) {
+        this.history.length = 0;
+        throw new SourceError("file changed on disk, undo history cleared");
+      }
     }
-    await Bun.write(this.resolve(last.file), last.before);
-    return { file: last.file, hash: hashSource(last.before) };
+    for (const write of last.writes) await this.put(write.file, write.before);
+    const primary = await this.current(last.file);
+    return { file: last.file, hash: primary === null ? "" : hashSource(primary) };
   }
 
   get canUndo(): boolean {
