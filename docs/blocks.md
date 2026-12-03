@@ -2,7 +2,7 @@
 
 The saved file is plain HTML. pinedan reads blocks straight out of it and edits it by splicing source ranges. There is no JSON model, sidecar, or build step.
 
-A block is any element with a `data-block` attribute. Attributes, not classes, so blocks never collide with a site's existing CSS (Dan's site already uses `.text`, `.row`, `.grid`, `.stack`). Styling lives in `site.css` and the image lightbox in `site.js`; pinedan writes both into the site (`src/kit/`) so the site works without pinedan. Markup is produced by `src/kit/templates.ts`.
+A block is any element with a `data-block` attribute. Attributes, not classes, so blocks never collide with a site's existing CSS (Dan's site already uses `.text`, `.row`, `.grid`, `.stack`). Styling lives in `site.css` and the image lightbox in `site.js`; pinedan writes both into the site (`src/kit/`) so the site works without pinedan. A site's own look lives in `theme.css` (see [Theme](#theme)). Markup is produced by `src/kit/templates.ts`.
 
 ## Tree
 
@@ -25,7 +25,7 @@ cell > flow of: text | image | embed | spacer | divider      (no nested grids in
 ## Markup
 
 ```html
-<header data-block="band" data-role="header" style="--band-h: 120px">
+<header data-block="band" data-role="header" data-layout="split" style="--band-h: 120px">
   <div data-inner>
     <div data-block="text"><p><a href="./">dan freder</a></p></div>
     <nav data-block="tabs">
@@ -67,21 +67,27 @@ Formatting (what `templates.ts` writes, so structural edits can splice predictab
 - Two spaces per nesting level. Children of `body` and `main` are not indented; everything inside a band is.
 - Containers (band, `data-inner`, grid, cell, tabs, iframe embed) put the open tag, each child, and the close tag on their own lines. An empty container is one line: `<div data-inner></div>`.
 - Leaf blocks (text, image, link embed, spacer, divider) are one line. Text inner HTML is written as given; captions, labels, titles and attributes are escaped.
-- Attribute order: `data-block`, `data-role`/`data-kind`, `data-cols`, `data-align`, `data-src`/`href`, `style`. Custom properties in `style` are `--name: value` joined by `; `.
+- Attribute order: `data-block`, `data-role`/`data-kind`, `data-layout`, `data-cols`, `data-stack`, `data-align`, `data-tone`, `data-src`/`href`, `style`. Custom properties in `style` are `--name: value` joined by `; `.
 
 | Block | Element | Data | Notes |
 |---|---|---|---|
-| band | `header` / `section` / `footer` | `data-role`, `data-align`, `style="--band-h"` (header, a min-height; content vertically centered), `--band-bg` | `data-inner` is the centered max-width container |
-| text | `div` | `data-align` | inner HTML subset: `p h1 h2 h3 strong em u a br ul ol li`; edited in place with Tiptap |
+| band | `header` / `section` / `footer` | `data-role`, `data-layout="split"`, `data-align`, `style="--band-h"` (header, a min-height; content vertically centered), `--band-bg` | `data-inner` is the max-width container, centered unless the band's `data-align` is `left` or `right` |
+| text | `div` | `data-align`, `data-tone="muted"` | inner HTML subset: `p h1 h2 h3 strong em u small a br ul ol li`; edited in place with Tiptap |
 | image | `figure` | `data-align` | `img` with `src alt loading`; optional wrapping `a`; optional `figcaption` |
 | embed | `div` (iframe) or `a` (`data-kind="link"`) | `data-src` = URL the user pasted, `--ratio` | providers: YouTube, Vimeo, SoundCloud, Bandcamp, generic site |
-| grid | `div` | `data-cols` 1–3, optional `style="--cell-ratio: 4/3"` | rows = cells / cols; collapses to 1 column on phones; `--cell-ratio` makes every cell image full-width and cropped (`object-fit: cover`) to that ratio |
+| grid | `div` | `data-cols` 1–3, `data-stack="never"`, `style="--cell-ratio: 4/3; --columns: 3fr 2fr"` | rows = cells / cols; collapses to 1 column on phones unless `data-stack="never"`; `--cell-ratio` makes every cell image full-width and cropped (`object-fit: cover`) to that ratio; `--columns` replaces the equal columns with any `grid-template-columns` value (`3fr 2fr`, `1fr 2fr`, `repeat(4, minmax(0, 1fr))`) above phone width |
 | cell | `div` | `data-align` | |
 | tabs | `nav` | | one `a` per page, same on every page; `aria-current="page"` on the current one |
 | spacer | `div` | `style="--size"` | |
 | divider | `hr` | | |
 
-`data-align` = `left | center | right` on any block. Text: `text-align`. Containers: also aligns child blocks (flex `align-items`). Both inherit: a centered band centers the blocks in its grid cells until a cell sets its own `data-align`. Grids, iframe embeds, spacers and dividers always span the full width. Text blocks are capped at `--measure`.
+`data-align` = `left | center | right` on any block. Text: `text-align`. Containers: also aligns child blocks (flex `align-items`). Both inherit: a centered band centers the blocks in its grid cells until a cell sets its own `data-align`. On a band, `left` and `right` also pin the `data-inner` container to that side of a wide screen instead of centering it (a page whose content hugs the left edge: give every band `data-align="left"`). Grids, iframe embeds, spacers and dividers always span the full width. Text blocks are capped at `--measure`.
+
+Patterns:
+- **Header with the name left and tabs right**: `data-layout="split"` on the header band lays its blocks out in a row, spread to both ends and vertically centered; at `max-width: 640px` they stack. Works on any band (a footer with two lines left and right).
+- **Meta lines** (a year, a credit): a text block with `data-tone="muted"` uses `--color-muted`; `<small>` inside text uses `--text-sm`.
+- **Prev / next pager**: a 2-column grid with `data-stack="never"`, the previous link in the first cell and the next link in a `data-align="right"` cell (`pager()` in `templates.ts`). It stays one row on phones.
+- **Uneven columns** (media 60 / text 40): `--columns: 3fr 2fr` on the grid.
 
 ## Pages
 
@@ -92,7 +98,9 @@ Formatting (what `templates.ts` writes, so structural edits can splice predictab
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Page title</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="theme.css">
 <script src="site.js" defer></script>
 </head>
 <body>
@@ -101,12 +109,32 @@ Formatting (what `templates.ts` writes, so structural edits can splice predictab
 </html>
 ```
 
-Links to `site.css`, `site.js`, images and other pages are relative (GitHub Pages project sites, and `scripts/check.ts` enforces it).
+Links to `site.css`, `theme.css`, `site.js`, images and other pages are relative (GitHub Pages project sites, and `scripts/check.ts` enforces it). The `description` meta and the icon link are optional.
+
+## Theme
+
+`pinedan new <dir> [--name "Site Name"]` writes `index.html`, `site.css`, `site.js`, `theme.css` and `favicon.svg`, and runs `git init` unless the folder is already inside a repository. It refuses a folder that has anything in it.
+
+- `site.css` and `site.js` are the kit. `pinedan update-kit <siteDir>` overwrites both with the current kit and prints `created`, `updated` or `unchanged` for each. It never touches `theme.css`.
+- `theme.css` is the site's own: linked after `site.css`, it redefines tokens on `:root` (same specificity, later wins) and can hold any extra rules. The kit's rules are all `:where()`, so a plain selector in the theme beats them.
+- Fonts: put `@import` first in `theme.css`, then point the tokens at the family:
+
+```css
+@import url("https://fonts.googleapis.com/css2?family=Oxygen:wght@400;700&family=Raleway:ital,wght@0,400;0,700;1,400&display=swap");
+
+:root {
+  --font-body: "Raleway", sans-serif;
+  --font-heading: "Oxygen", sans-serif;
+}
+```
+
+  Self-hosted fonts work the same way with `@font-face { font-family: "Name"; src: url("fonts/name.woff2") format("woff2"); font-display: swap; }`; the URL is relative to `theme.css`.
+- Dark tokens for `<html data-theme="auto">` live in `site.css` under `:root[data-theme="auto"]`, which outranks a plain `:root`; a theme that wants its own dark colours writes the same selector inside `@media (prefers-color-scheme: dark)`.
 
 ## Responsive
 
 Built into `site.css`, never per page:
-- theme tokens on `:root`: `--font-body`, `--font-heading`, `--color-text`, `--color-muted`, `--color-line`, `--color-bg`, `--color-accent`, `--max-width`, `--measure`, `--gutter`, `--gap`, spacing `--space-1`…`--space-6`, type `--text-sm`, `--text-base`, `--text-h1`…`--text-h3`
+- theme tokens on `:root` (defaults in `site.css`, overrides in `theme.css`): `--font-body`, `--font-heading`, `--color-text`, `--color-muted`, `--color-line`, `--color-bg`, `--color-accent`, `--max-width`, `--measure`, `--gutter`, `--gap`, spacing `--space-1`…`--space-6`, type `--text-sm`, `--text-base`, `--text-h1`…`--text-h3`
 - every kit rule is wrapped in `:where()` (zero specificity), so a site overrides anything with a plain selector or by redefining tokens
 - light by default; `<html data-theme="auto">` opts into dark tokens under `prefers-color-scheme: dark`
 - fluid type with `clamp()`
