@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type Page } from "playwright-core";
 import { Site } from "../../src/core/site.ts";
+import { routes } from "../../src/routes/index.ts";
 import { startServer } from "../../src/server.ts";
 import shell from "../../src/ui/shell/index.html";
 
@@ -13,7 +14,8 @@ await cp(source, root, { recursive: true });
 await Bun.$`git init -q && git add -A && git -c user.email=e2e@pinedan -c user.name=e2e commit -qm base`.cwd(root).quiet();
 await mkdir(shots, { recursive: true });
 
-const server = startServer({ site: new Site(root), port: 0, shell });
+const site = new Site(root);
+const server = startServer({ site, port: 0, shell, routes: routes(site) });
 const browser = await chromium.launch({ channel: "chrome" });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors: string[] = [];
@@ -74,11 +76,11 @@ try {
   await paragraph.click();
   const trail = await crumbs();
   check(trail.startsWith("body") && /(p|div|text)$/.test(trail), `breadcrumb after click is "${trail}"`);
-  check(await paragraph.evaluate((element) => element.hasAttribute("data-pd-selected")), "clicked block carries the selected ring");
+  check(await paragraph.evaluate((element) => element.closest("[data-pd-selected]")?.contains(element)), "clicked text block carries the selected ring");
   await shot("05-iphone-selected");
 
   await page.keyboard.press("Escape");
-  check(await paragraph.evaluate((element) => !(element as HTMLElement).isContentEditable && element.hasAttribute("data-pd-selected")), "selection survives the end of inline editing");
+  check(await paragraph.evaluate((element) => !(element as HTMLElement).isContentEditable && !!element.closest("[data-pd-selected]")), "selection survives the end of inline editing");
   await page.keyboard.press("Escape");
   const parent = await crumbs();
   check(parent.split(" › ").length === trail.split(" › ").length - 1, `Esc selects the parent: "${parent}"`);
@@ -121,10 +123,10 @@ try {
   await edited.click();
   await page.keyboard.press("End");
   await page.keyboard.type(" edited");
-  await page.keyboard.press("Enter");
+  await edited.evaluate((element) => (element.closest("[contenteditable]") as HTMLElement).blur());
   await page.locator('button[aria-label="Changes"] .badge').waitFor();
   check((await Bun.file(join(root, "bio--contact.html")).text()).includes(" edited"), "inline edit saves to the file");
-  check(await edited.evaluate((element) => element.hasAttribute("data-pd-selected")), "selection survives saving an edit");
+  check(await edited.evaluate((element) => !!element.closest("[data-pd-selected]")), "selection survives saving an edit");
   await page.keyboard.press("Control+k");
   await page.locator(".palette-input").waitFor();
   await page.keyboard.type("changes");

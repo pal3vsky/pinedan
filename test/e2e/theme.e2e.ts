@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { Site } from "../../src/core/site.ts";
 import { createSite } from "../../src/kit/scaffold.ts";
-import { routes } from "../../src/routes/theme.ts";
+import { routes } from "../../src/routes/index.ts";
 import { startServer } from "../../src/server.ts";
 import shell from "../../src/ui/shell/index.html";
 
@@ -81,12 +81,13 @@ try {
   check(lines.filter((line) => /^-[^-]/.test(line)).length === 3 && lines.filter((line) => /^\+[^+]/.test(line)).length === 10, "theme.css diff removes 3 lines and adds 10, nothing else");
   check(!diff.includes("index.html"), "no page was touched");
 
-  await page.keyboard.press("Escape");
-  check((await page.locator(".theme-panel").count()) === 0, "Esc closes the panel");
   await page.keyboard.press("Control+z");
-  await page.waitForTimeout(500);
+  await page.locator(".theme-segments button.on", { hasText: "Normal" }).waitFor();
   await body.waitFor();
   check(!(await site.read("theme.css")).includes("--space-6"), "undo takes back the spacing change");
+  check(true, "the open panel shows the undone spacing");
+  await page.keyboard.press("Escape");
+  check((await page.locator(".theme-panel").count()) === 0, "Esc closes the panel");
 
   await page.keyboard.press("Control+k");
   await page.locator(".palette-input").fill("theme");

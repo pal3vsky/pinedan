@@ -4,10 +4,7 @@ import { join } from "node:path";
 import { chromium, type Page } from "playwright-core";
 import { Site } from "../../src/core/site.ts";
 import { band, cell, grid, page as kitPage, siteCssPath, siteJsPath, text } from "../../src/kit/templates.ts";
-import { routes as mediaRoutes } from "../../src/routes/media.ts";
-import { routes as publishRoutes } from "../../src/routes/publish.ts";
-import { routes as structureRoutes } from "../../src/routes/structure.ts";
-import { routes as tabsRoutes } from "../../src/routes/tabs.ts";
+import { routes } from "../../src/routes/index.ts";
 import { startServer } from "../../src/server.ts";
 import shell from "../../src/ui/shell/index.html";
 import { png } from "../core/fixtures/media/images.ts";
@@ -46,7 +43,7 @@ const server = startServer({
   site,
   port: 0,
   shell,
-  routes: { ...publishRoutes(site), ...tabsRoutes(site), ...mediaRoutes(site, { fetch: quiet }), ...structureRoutes(site) },
+  routes: routes(site, { media: { fetch: quiet } }),
 });
 const browser = await chromium.launch({ channel: "chrome" });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -186,10 +183,11 @@ try {
   await page.locator("select").selectOption("kit.html");
   await frameReady("kit.html");
   await frame.locator("p", { hasText: "right cell" }).click();
-  await frame.locator("body").press("Escape");
-  await frame.locator("body").press("Escape");
-  await frame.locator("body").press("Escape");
-  check((await page.locator(".crumbs button.current").textContent()) === "cell", "Esc walks up to the grid cell");
+  check((await page.locator(".crumbs button.current").textContent()) === "text", "clicking a paragraph selects its text block");
+  await page.keyboard.press("Escape");
+  check((await page.locator(".crumbs button.current").textContent()) === "text", "the first Esc ends the text edit and keeps the selection");
+  await page.keyboard.press("Escape");
+  check((await page.locator(".crumbs button.current").textContent()) === "cell", "the second Esc walks up to the grid cell");
   await page.frames()[1]!.evaluate((url) => {
     const data = new DataTransfer();
     data.setData("text/plain", url);

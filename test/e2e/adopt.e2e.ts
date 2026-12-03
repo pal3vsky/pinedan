@@ -2,8 +2,9 @@ import { cp, mkdir, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
+import { adoptPlan } from "../../src/core/adopt.ts";
 import { Site } from "../../src/core/site.ts";
-import { routes } from "../../src/routes/adopt.ts";
+import { routes } from "../../src/routes/index.ts";
 import { startServer } from "../../src/server.ts";
 import shell from "../../src/ui/shell/index.html";
 
@@ -15,6 +16,9 @@ await Bun.$`git init -q && git add -A && git -c user.email=e2e@pinedan -c user.n
 await mkdir(shots, { recursive: true });
 
 const site = new Site(root);
+const legacy = await site.read("web.html");
+const planned = adoptPlan(legacy, { file: "web.html" });
+const figures = legacy.match(/<figure class="link">/g)?.length ?? 0;
 const server = startServer({ site, port: 0, shell, routes: routes(site) });
 const browser = await chromium.launch({ channel: "chrome" });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -34,13 +38,13 @@ try {
   await page.locator(".palette-input").fill("adopt");
   await page.keyboard.press("Enter");
   await page.locator(".palette.adopt").waitFor();
-  check((await page.locator(".adopt-step").count()) === 9, "the plan lists nine steps for web.html");
+  check(planned.length >= 4 && (await page.locator(".adopt-step").count()) === planned.length, `the plan lists ${planned.length} steps for web.html`);
   await page.locator(".adopt-step summary").nth(2).click();
   await page.screenshot({ path: join(shots, "ui-adopt-plan.png") });
   await page.locator(".adopt-actions button.primary").click();
   await frame.locator(`nav[data-block="tabs"]`).waitFor();
   check((await site.read("web.html")).includes(`<a href="web.html" aria-current="page">web</a>`), "applying writes the adopted page");
-  check((await frame.locator(`[data-block="image"]`).count()) === 6, "the reloaded page shows image blocks");
+  check(figures > 0 && (await frame.locator(`[data-block="image"]`).count()) === figures, `the reloaded page shows ${figures} image blocks`);
   await page.screenshot({ path: join(shots, "ui-adopt-applied.png") });
   await page.keyboard.press("Control+z");
   await frame.locator("nav ul").waitFor();

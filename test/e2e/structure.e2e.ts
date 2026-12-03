@@ -4,9 +4,7 @@ import { join } from "node:path";
 import { chromium, type FrameLocator, type Locator } from "playwright-core";
 import { Site } from "../../src/core/site.ts";
 import { blankSite } from "../../src/kit/templates.ts";
-import { routes as layoutRoutes } from "../../src/routes/layout.ts";
-import { routes as mediaRoutes } from "../../src/routes/media.ts";
-import { routes as structureRoutes } from "../../src/routes/structure.ts";
+import { routes } from "../../src/routes/index.ts";
 import { startServer } from "../../src/server.ts";
 import shell from "../../src/ui/shell/index.html";
 
@@ -21,7 +19,7 @@ await Bun.$`git init -q && git add -A && git -c user.email=e2e@pinedan -c user.n
 await mkdir(shots, { recursive: true });
 
 const site = new Site(root);
-const server = startServer({ site, port: 0, shell, routes: { ...mediaRoutes(site), ...structureRoutes(site), ...layoutRoutes(site) } });
+const server = startServer({ site, port: 0, shell, routes: routes(site) });
 const browser = await chromium.launch({ channel: "chrome" });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors: string[] = [];
