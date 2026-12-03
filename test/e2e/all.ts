@@ -33,6 +33,7 @@ for (const suite of suites.filter((each) => !only.length || only.includes(each.n
     env: { ...Bun.env, DAN_REPO: copy, ...suite.env?.(shots) },
     stdout: "pipe",
     stderr: "inherit",
+    timeout: 600_000,
   });
   const output = await new Response(child.stdout).text();
   process.stdout.write(output);

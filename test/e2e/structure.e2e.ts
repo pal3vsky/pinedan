@@ -46,7 +46,7 @@ async function settled(change: () => Promise<unknown>) {
   await page.waitForFunction(
     (hash) => {
       const document = document_();
-      return !!document && document.readyState === "complete" && document.documentElement.dataset.pdHash !== hash && !!document.querySelector("body[data-pd]");
+      return !!document && document.readyState !== "loading" && document.documentElement.dataset.pdHash !== hash && !!document.querySelector("body[data-pd]");
       function document_() {
         return (window.document.querySelector("iframe") as HTMLIFrameElement).contentDocument;
       }

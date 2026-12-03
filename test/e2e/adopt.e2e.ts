@@ -32,7 +32,7 @@ function check(condition: unknown, message: string) {
 }
 
 try {
-  await page.goto(`${server.url}__pinedan/?page=web.html`);
+  await page.goto(`${server.url}__pinedan/?page=web.html`, { waitUntil: "domcontentloaded" });
   await frame.locator("body[data-pd]").waitFor();
   await page.keyboard.press("Control+k");
   await page.locator(".palette-input").fill("adopt");
