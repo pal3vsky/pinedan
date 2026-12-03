@@ -12,7 +12,8 @@
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
-    "happy-dom": "^21.0.4"
+    "happy-dom": "^21.0.4",
+    "playwright-core": "^1.65.2"
   },
   "bin": {
     "pinedan": "src/cli.ts"
