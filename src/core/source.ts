@@ -75,10 +75,14 @@ export function editTexts(html: string, id: number, texts: string[]): string {
 }
 
 export function editAttribute(html: string, id: number, name: string, value: string | null): string {
-  const element = elementById(html, id);
+  const out = new MagicString(html);
+  spliceAttribute(out, html, elementById(html, id), name, value);
+  return out.toString();
+}
+
+export function spliceAttribute(out: MagicString, html: string, element: Element, name: string, value: string | null): void {
   const tag = element.sourceCodeLocation!.startTag!;
   const existing = element.sourceCodeLocation!.attrs?.[name];
-  const out = new MagicString(html);
   if (existing) {
     if (value === null) {
       let start = existing.startOffset;
@@ -91,5 +95,4 @@ export function editAttribute(html: string, id: number, name: string, value: str
     while (/\s/.test(html[at - 1]!)) at--;
     out.appendLeft(at, ` ${name}="${escapeAttribute(value)}"`);
   }
-  return out.toString();
 }
