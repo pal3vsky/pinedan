@@ -12,6 +12,8 @@ import { formatKeys, isTyping, keyCommand } from "../keymap.ts";
 import { ancestry, crumbLabel, select, selectParent, selected } from "../selection.ts";
 import { Icon } from "./icon.tsx";
 import { Palette, mac, paletteMode, togglePalette } from "./palette.tsx";
+import { registerTheme } from "../theme/model.ts";
+import { ThemeButton } from "../theme/theme.tsx";
 
 type Mode = "edit" | "browse";
 
@@ -165,6 +167,7 @@ function Toolbar() {
         ))}
       </div>
       <div class="bar-right">
+        <ThemeButton />
         <IconButton icon={Undo2} label="Undo" keys="Mod+Z" help="take back the last saved change" onClick={undo} />
         <IconButton icon={GitCompare} label="Changes" help="show exactly what changed in the files since the last publish" on={showDiff.value} badge={files.length} onClick={() => (showDiff.value = !showDiff.value)} />
         <IconButton icon={CommandIcon} label="Commands" keys="Mod+K" help="search every action by name" onClick={() => togglePalette()} />
@@ -270,6 +273,7 @@ registerAdopt({
   },
   say,
 });
+registerTheme({ document: () => frame?.contentDocument ?? null, file: () => page.peek(), say, reload: reloadPage, saved: () => void refreshDiff() });
 registerCommand({ id: "help.show", title: "Keyboard shortcuts", keywords: ["help", "keys", "keymap"], shortcut: "?", run: () => togglePalette("help") });
 
 effect(() => {

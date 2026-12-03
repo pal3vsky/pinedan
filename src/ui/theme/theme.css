@@ -1,0 +1,44 @@
+.theme-anchor { position: relative; }
+.theme-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 12;
+  width: 360px;
+  max-height: calc(100vh - 80px);
+  overflow: auto;
+  background: var(--panel);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+.theme-panel header { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--line); }
+.theme-panel header strong { font-weight: 600; }
+.theme-file { flex: 1; color: var(--muted); font: 11px ui-monospace, Menlo, monospace; }
+.theme-panel section { padding: 8px 14px 12px; }
+.theme-panel section + section { border-top: 1px solid var(--line); }
+.theme-panel h3 { margin: 2px 0 6px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.theme-row { display: grid; grid-template-columns: 132px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 30px; }
+.theme-row > span:first-child { color: var(--text); }
+.theme-row code { font: 11px ui-monospace, Menlo, monospace; color: var(--muted); }
+.theme-row input[type="color"] { width: 44px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 5px; background: none; cursor: pointer; }
+.theme-row input[type="range"] { width: 100%; accent-color: var(--accent); }
+.theme-row select, .theme-other input[type="text"], .theme-number input {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 4px 6px;
+}
+.theme-row select { grid-column: 2 / 4; min-width: 0; }
+.theme-number { display: flex; align-items: center; gap: 4px; color: var(--muted); }
+.theme-number input { width: 64px; text-align: right; }
+.theme-other { display: flex; align-items: center; gap: 6px; margin: 4px 0 4px 140px; }
+.theme-other input[type="text"] { flex: 1; min-width: 0; }
+.theme-other label { display: flex; align-items: center; gap: 3px; color: var(--muted); }
+.theme-other button, .theme-segments button { padding: 4px 10px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel); }
+.theme-segments { grid-column: 2 / 4; display: flex; }
+.theme-segments button { flex: 1; border-radius: 0; margin-left: -1px; }
+.theme-segments button:first-child { border-radius: 5px 0 0 5px; margin-left: 0; }
+.theme-segments button:last-child { border-radius: 0 5px 5px 0; }
+.theme-segments button.on { background: var(--on); font-weight: 600; }
