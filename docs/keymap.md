@@ -1,0 +1,30 @@
+# Keymap
+
+pinedan binds as few keys as possible so it never fights the browser, the OS or extensions. The only modifier chords are the palette and undo; everything else is a single key that only fires when you are not typing.
+
+Keys are handled in both the editor shell and the site iframe, so they work wherever focus is.
+
+| Keys | Does | When |
+|---|---|---|
+| Cmd+K / Ctrl+K | Open or close the command palette | always, even mid-edit (the edit is saved) |
+| Cmd+Z / Ctrl+Z | Undo the last saved edit | not typing; inside a text edit the browser's own undo runs |
+| Esc | Select the parent block; from `body`, deselect | not typing; inside a text edit Esc cancels the edit and keeps the selection |
+| E | Toggle edit / browse | not typing |
+| 1 | Device: Responsive | not typing |
+| 2 | Device: Desktop 16:9 (1920×1080) | not typing |
+| 3 | Device: Laptop (1366×768) | not typing |
+| 4 | Device: iPhone 16e (390×844) | not typing |
+| 5 | Device: Pixel 9 (412×924) | not typing |
+| ? | Show the shortcut list | not typing |
+
+"Typing" means focus is in an input, textarea, select or contenteditable element.
+
+Inside the palette: type to filter, Up / Down to move, Enter to run, Esc to close.
+
+Inside a text edit: Enter saves, Esc cancels.
+
+No redo: the server keeps an undo stack only, so Cmd+Shift+Z is left to the browser.
+
+## Adding keys
+
+`src/ui/keymap.ts` maps a key event to a command id (`keyCommand`); the command itself lives in the registry (`registerCommand` in `src/ui/commands.ts`). Add a row to `keymap` there so it appears in the `?` list, and to this file. Do not add Cmd/Ctrl+letter chords.

@@ -13,9 +13,9 @@ export type Editing = {
 };
 
 const style = `
-[data-pd-hover]{outline:2px dashed #3b82f6!important;outline-offset:2px;cursor:text}
-[data-pd-editing]{outline:2px solid #3b82f6!important;outline-offset:2px;cursor:text}
-[data-pd-selected]{outline:2px solid #f59e0b!important;outline-offset:2px}
+[data-pd-hover]{outline:1px dashed #3b82f6!important;outline-offset:2px;cursor:default}
+[data-pd-selected]{outline:2px solid #2563eb!important;outline-offset:2px}
+[data-pd-editing]{outline:2px solid #2563eb!important;outline-offset:2px;cursor:text;box-shadow:0 0 0 6px rgba(37,99,235,.12)!important}
 `;
 
 export function textsOf(element: Element): string[] {
@@ -23,6 +23,12 @@ export function textsOf(element: Element): string[] {
   const texts: string[] = [];
   while (walker.nextNode()) texts.push(walker.currentNode.nodeValue ?? "");
   return texts;
+}
+
+function locatedElement(target: EventTarget | null): HTMLElement | null {
+  const element = (target as Node | null)?.nodeType === Node.ELEMENT_NODE ? (target as Element) : null;
+  const located = element?.closest("[data-pd]");
+  return located && located.tagName !== "HTML" && located.tagName !== "BODY" ? (located as HTMLElement) : null;
 }
 
 function editableBlock(target: EventTarget | null): HTMLElement | null {
@@ -93,7 +99,7 @@ export function attachEditing(document: Document, events: EditingEvents): Editin
   };
 
   const listeners: [string, (event: any) => void][] = [
-    ["mouseover", (event: MouseEvent) => enabled && setHover(editableBlock(event.target))],
+    ["mouseover", (event: MouseEvent) => enabled && setHover(editableBlock(event.target) ?? locatedElement(event.target))],
     ["mouseout", () => setHover(null)],
     [
       "click",
@@ -104,7 +110,7 @@ export function attachEditing(document: Document, events: EditingEvents): Editin
         if (block && block === editing?.element) return;
         void finish(true);
         if (block) begin(block, event.clientX, event.clientY);
-        events.onSelect?.(block);
+        events.onSelect?.(block ?? locatedElement(event.target));
       },
     ],
     [
@@ -113,11 +119,13 @@ export function attachEditing(document: Document, events: EditingEvents): Editin
         if (!editing) return;
         if (event.key === "Escape") {
           event.preventDefault();
+          event.stopPropagation();
           const element = editing.element;
           void finish(false);
           element.blur();
         } else if (event.key === "Enter") {
           event.preventDefault();
+          event.stopPropagation();
           editing.element.blur();
         }
       },

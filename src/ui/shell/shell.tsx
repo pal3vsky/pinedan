@@ -1,22 +1,46 @@
 import { render } from "preact";
-import { signal } from "@preact/signals";
+import { effect, signal } from "@preact/signals";
+import { ChevronDown, Command as CommandIcon, GitCompare, Laptop, Maximize2, Monitor, MousePointer2, Pencil, Smartphone, TabletSmartphone, Undo2, type IconNode } from "lucide";
 import { api, fileOf } from "../api.ts";
 import { attachEditing, type Editing } from "../editing.ts";
+import { registerCommand, runCommand } from "../commands.ts";
+import { devices, fitDevice, fitLabel, type Device } from "../devices.ts";
+import { formatKeys, isTyping, keyCommand } from "../keymap.ts";
+import { ancestry, crumbLabel, select, selectParent, selected } from "../selection.ts";
+import { Icon } from "./icon.tsx";
+import { Palette, mac, togglePalette } from "./palette.tsx";
 
 type Mode = "edit" | "browse";
-type Width = "full" | "phone";
 
 const mode = signal<Mode>("edit");
-const width = signal<Width>("full");
+const device = signal<Device>(devices[0]!);
+const stageSize = signal({ width: 0, height: 0 });
 const pages = signal<string[]>([]);
 const page = signal(new URLSearchParams(location.search).get("page") ?? "index.html");
 const toast = signal<{ text: string; error: boolean } | null>(null);
 const diff = signal("");
 const showDiff = signal(false);
 
+const deviceIcons: Record<string, IconNode> = {
+  responsive: Maximize2,
+  desktop: Monitor,
+  laptop: Laptop,
+  iphone: Smartphone,
+  pixel: TabletSmartphone,
+};
+
 let frame: HTMLIFrameElement | null = null;
 let editing: Editing | null = null;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
+
+const stageObserver = new ResizeObserver(([entry]) => {
+  const box = entry!.contentRect;
+  stageSize.value = { width: box.width, height: box.height };
+});
+
+function observeStage(element: HTMLElement | null) {
+  if (element) stageObserver.observe(element);
+}
 
 function say(text: string, error = false) {
   toast.value = { text, error };
@@ -34,25 +58,34 @@ function openPage(next: string) {
   if (frame) frame.src = `/${next}`;
 }
 
+function reloadPage() {
+  frame?.contentWindow?.location.reload();
+}
+
 function frameLoaded() {
   const document = frame?.contentDocument;
   if (!document) return;
-  page.value = fileOf(document.location);
-  history.replaceState(null, "", `?page=${encodeURIComponent(page.value)}`);
+  const file = fileOf(document.location);
+  const keep = file === page.value ? selected.peek()?.dataset.pd : undefined;
+  page.value = file;
+  history.replaceState(null, "", `?page=${encodeURIComponent(file)}`);
   editing = attachEditing(document, {
     onSaved: (text) => {
       say(text);
       void refreshDiff();
     },
     onError: (text) => say(text, true),
+    onSelect: select,
   });
   editing.setEnabled(mode.value === "edit");
-  document.addEventListener("keydown", undoHotkey);
+  select(keep && mode.value === "edit" ? document.querySelector<HTMLElement>(`[data-pd="${keep}"]`) : null);
+  document.addEventListener("keydown", hotkey);
 }
 
 function setMode(next: Mode) {
   mode.value = next;
   editing?.setEnabled(next === "edit");
+  if (next === "browse") select(null);
 }
 
 async function undo() {
@@ -60,7 +93,7 @@ async function undo() {
     const result = await api.undo();
     if (!result) return say("Nothing to undo");
     say("Undone");
-    if (result.file === page.value) frame?.contentWindow?.location.reload();
+    if (result.file === page.value) reloadPage();
     else openPage(result.file);
     void refreshDiff();
   } catch (error) {
@@ -72,67 +105,157 @@ function changedFiles(text: string): string[] {
   return [...text.matchAll(/^\+\+\+ b\/(.+)$/gm)].map((match) => match[1]!);
 }
 
+function tip(title: string, keys?: string) {
+  return keys ? `${title} (${formatKeys(keys, mac)})` : title;
+}
+
+function IconButton({ icon, label, keys, on, onClick, badge }: { icon: IconNode; label: string; keys?: string; on?: boolean; onClick: () => void; badge?: number }) {
+  const title = tip(label, keys);
+  return (
+    <button class={`icon ${on ? "on" : ""}`} title={title} aria-label={title} aria-pressed={on} onClick={onClick}>
+      <Icon node={icon} />
+      {badge ? <span class="badge">{badge}</span> : null}
+    </button>
+  );
+}
+
 function DiffLine({ line }: { line: string }) {
   const kind = line.startsWith("+++") || line.startsWith("---") ? "file" : line[0] === "+" ? "add" : line[0] === "-" ? "del" : line.startsWith("@@") ? "hunk" : "";
   return <div class={`line ${kind}`}>{line || " "}</div>;
 }
 
-function App() {
+function Toolbar() {
   const files = changedFiles(diff.value);
   return (
-    <div class={`app ${showDiff.value ? "with-diff" : ""}`}>
-      <header class="bar">
-        <strong class="logo">pinedan</strong>
-        <select value={page.value} onChange={(event) => openPage(event.currentTarget.value)}>
-          {pages.value.map((name) => (
-            <option value={name}>{name}</option>
-          ))}
-        </select>
-        <div class="segmented">
-          <button class={mode.value === "edit" ? "on" : ""} onClick={() => setMode("edit")}>Edit</button>
-          <button class={mode.value === "browse" ? "on" : ""} onClick={() => setMode("browse")}>Browse</button>
+    <header class="bar">
+      <div class="bar-left">
+        <label class="picker" title="Page">
+          <select aria-label="Page" value={page.value} onChange={(event) => openPage(event.currentTarget.value)}>
+            {pages.value.map((name) => (
+              <option value={name}>{name}</option>
+            ))}
+          </select>
+          <Icon node={ChevronDown} size={14} />
+        </label>
+        <div class="group">
+          <IconButton icon={Pencil} label="Edit" keys="E" on={mode.value === "edit"} onClick={() => setMode("edit")} />
+          <IconButton icon={MousePointer2} label="Browse" keys="E" on={mode.value === "browse"} onClick={() => setMode("browse")} />
         </div>
-        <div class="segmented">
-          <button class={width.value === "full" ? "on" : ""} onClick={() => (width.value = "full")}>Desktop</button>
-          <button class={width.value === "phone" ? "on" : ""} onClick={() => (width.value = "phone")}>Phone</button>
-        </div>
-        <span class="spacer" />
-        <button onClick={undo} title="Cmd+Z">Undo</button>
-        <button class={showDiff.value ? "on" : ""} onClick={() => (showDiff.value = !showDiff.value)}>
-          Changes{files.length ? ` (${files.length})` : ""}
-        </button>
-      </header>
-      <main class="stage">
+      </div>
+      <div class="group devices">
+        {devices.map((each, index) => (
+          <IconButton
+            icon={deviceIcons[each.id]!}
+            label={each.width ? `${each.name} ${each.width}×${each.height}` : each.name}
+            keys={String(index + 1)}
+            on={device.value.id === each.id}
+            onClick={() => (device.value = each)}
+          />
+        ))}
+      </div>
+      <div class="bar-right">
+        <IconButton icon={Undo2} label="Undo" keys="Mod+Z" onClick={undo} />
+        <IconButton icon={GitCompare} label="Changes" on={showDiff.value} badge={files.length} onClick={() => (showDiff.value = !showDiff.value)} />
+        <IconButton icon={CommandIcon} label="Commands" keys="Mod+K" onClick={() => togglePalette()} />
+      </div>
+    </header>
+  );
+}
+
+function Stage() {
+  const fit = fitDevice(device.value, stageSize.value);
+  const responsive = !device.value.width;
+  return (
+    <main
+      class="stage"
+      ref={observeStage}
+    >
+      <div class={`viewport ${responsive ? "responsive" : ""}`} style={responsive ? {} : { width: `${fit.width * fit.scale}px`, height: `${fit.height * fit.scale}px` }}>
         <iframe
-          ref={(element) => {
-            frame = element;
-          }}
-          class={width.value}
+          ref={(element) => void (frame = element)}
           src={`/${page.value}`}
           onLoad={frameLoaded}
           title="site"
+          style={responsive ? {} : { width: `${fit.width}px`, height: `${fit.height}px`, transform: `scale(${fit.scale})` }}
         />
-      </main>
+      </div>
+    </main>
+  );
+}
+
+function Status() {
+  const element = selected.value;
+  const chain = element?.isConnected ? ancestry(element) : [];
+  return (
+    <footer class="status">
+      <nav class="crumbs" aria-label="Selection">
+        {chain.length ? (
+          chain.map((each, index) => (
+            <>
+              {index > 0 && <span class="sep">›</span>}
+              <button class={each === element ? "current" : ""} title={`Select ${crumbLabel(each)}`} onClick={() => select(each)}>
+                {crumbLabel(each)}
+              </button>
+            </>
+          ))
+        ) : (
+          <span class="muted">{mode.value === "edit" ? "Click a block to select it" : "Browsing"}</span>
+        )}
+      </nav>
+      <span class="size">{fitLabel(fitDevice(device.value, stageSize.value))}</span>
+    </footer>
+  );
+}
+
+function App() {
+  return (
+    <div class={`app ${showDiff.value ? "with-diff" : ""}`}>
+      <Toolbar />
+      <Stage />
+      <Status />
       {showDiff.value && (
         <aside class="diff">
           {diff.value ? diff.value.split("\n").map((line) => <DiffLine line={line} />) : <p class="empty">No changes since the last commit.</p>}
         </aside>
       )}
+      <Palette />
       {toast.value && <div class={`toast ${toast.value.error ? "error" : ""}`}>{toast.value.text}</div>}
     </div>
   );
 }
 
-function undoHotkey(event: KeyboardEvent) {
-  const target = event.target as HTMLElement | null;
-  if (target?.isContentEditable) return;
-  if ((event.metaKey || event.ctrlKey) && event.key === "z" && !event.shiftKey) {
-    event.preventDefault();
-    void undo();
-  }
+function hotkey(event: KeyboardEvent) {
+  const id = keyCommand(event, isTyping(event.target));
+  if (!id) return;
+  event.preventDefault();
+  if (id === "palette.toggle") togglePalette();
+  else runCommand(id);
 }
 
-addEventListener("keydown", undoHotkey);
+registerCommand({ id: "mode.toggle", title: "Toggle edit / browse", keywords: ["mode", "edit", "browse", "links"], shortcut: "E", run: () => setMode(mode.peek() === "edit" ? "browse" : "edit") });
+devices.forEach((each, index) =>
+  registerCommand({
+    id: `device.${each.id}`,
+    title: each.width ? `${each.name} ${each.width}×${each.height}` : each.name,
+    section: "Device",
+    keywords: ["preset", "viewport", "size"],
+    shortcut: String(index + 1),
+    run: () => (device.value = each),
+  }),
+);
+registerCommand({ id: "history.undo", title: "Undo", keywords: ["revert"], shortcut: "Mod+Z", run: undo });
+registerCommand({ id: "diff.toggle", title: "Show / hide changes", keywords: ["diff", "git"], run: () => (showDiff.value = !showDiff.peek()) });
+registerCommand({ id: "page.reload", title: "Reload page", keywords: ["refresh"], run: reloadPage });
+registerCommand({ id: "selection.parent", title: "Select parent", keywords: ["up", "ancestor"], shortcut: "Esc", run: selectParent });
+registerCommand({ id: "selection.clear", title: "Deselect", keywords: ["clear", "selection", "none"], run: () => select(null) });
+registerCommand({ id: "help.show", title: "Keyboard shortcuts", keywords: ["help", "keys", "keymap"], shortcut: "?", run: () => togglePalette("help") });
+
+effect(() => {
+  for (const name of pages.value)
+    registerCommand({ id: `page.open.${name}`, title: name, section: "Page", keywords: ["go", "open"], run: () => openPage(name) });
+});
+
+addEventListener("keydown", hotkey);
 
 render(<App />, document.getElementById("app")!);
 pages.value = await api.pages();
