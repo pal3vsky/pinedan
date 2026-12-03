@@ -15,8 +15,9 @@ beforeEach(async () => {
   site = new Site(root);
 });
 
-function get(): Promise<Response> {
-  return routes(site)["/__pinedan/api/theme"]!.GET!(new Request("http://localhost/__pinedan/api/theme"));
+function get(page?: string): Promise<Response> {
+  const query = page === undefined ? "" : `?page=${encodeURIComponent(page)}`;
+  return routes(site)["/__pinedan/api/theme"]!.GET!(new Request(`http://localhost/__pinedan/api/theme${query}`));
 }
 
 function post(body: unknown): Promise<Response> {
@@ -64,6 +65,23 @@ describe("theme.ts", () => {
       expect(body.changed).toEqual(["theme.css", "index.html"]);
       expect(await site.read("theme.css")).toBe(":root {\n  --gap: 8px;\n}\n");
       expect(await site.read("index.html")).toContain(`<link rel="stylesheet" href="site.css">\n<link rel="stylesheet" href="theme.css">`);
+    });
+
+    it("reads and writes the tokens of the page's look", async () => {
+      await site.commit("x", {
+        "theme.css": `:root {\n  --gap: 4px;\n}\n\n[data-theme="classic"] {\n  --color-accent: #5199a8;\n}\n`,
+        "index.html": (await site.read("index.html")).replace("<body>", `<body data-theme="classic">`),
+      });
+      const read = await (await get("index.html")).json();
+      expect(read.scope).toBe("classic");
+      expect(read.tokens).toEqual({ "--gap": "4px", "--color-accent": "#5199a8" });
+      expect((await (await get()).json()).scope).toBeNull();
+      expect((await (await get("missing.html")).json()).scope).toBeNull();
+      const body = await (await post({ op: "set", tokens: { "--color-accent": "#000" }, page: "index.html" })).json();
+      expect(body.tokens["--color-accent"]).toBe("#000");
+      expect(await site.read("theme.css")).toBe(`:root {\n  --gap: 4px;\n}\n\n[data-theme="classic"] {\n  --color-accent: #000;\n}\n`);
+      expect(applyThemeOp(":root {\n}\n", { op: "font", token: "--font-body", family: "Georgia" }, "classic")).toBe(`:root {\n}\n\n[data-theme="classic"] {\n  --font-body: "Georgia", sans-serif;\n}\n`);
+      expect(applyThemeOp(`[data-theme="a"] {\n  --font-body: "Georgia", sans-serif;\n}\n`, { op: "font", token: "--font-body", family: null }, "a")).toBe(`[data-theme="a"] {\n}\n`);
     });
 
     it("answers 409 for bad input", async () => {

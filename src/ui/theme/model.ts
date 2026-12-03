@@ -53,15 +53,15 @@ let version = 0;
 
 const previewed = new Set<string>();
 
-async function send<T>(init?: RequestInit): Promise<T> {
-  const response = await fetch("/__pinedan/api/theme", init);
+async function send<T>(init?: RequestInit, page?: string): Promise<T> {
+  const response = await fetch(page ? `/__pinedan/api/theme?page=${encodeURIComponent(page)}` : "/__pinedan/api/theme", init);
   if (response.ok) return response.json();
   const { error } = await response.json().catch(() => ({ error: response.statusText }));
   throw new Error(error);
 }
 
 export const themeApi = {
-  read: () => send<ThemeResponse>(),
+  read: (page?: string) => send<ThemeResponse>(undefined, page),
   apply: (op: ThemeOp, page?: string) => send<ThemeResult>({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...op, page }) }),
 };
 
@@ -136,9 +136,13 @@ export function refreshStylesheet(document: Document, stamp: number): Promise<bo
   });
 }
 
+function tokenHost(document: Document): HTMLElement {
+  return (theme.peek()?.scope && document.body) || document.documentElement;
+}
+
 export function computedToken(name: string): string {
   const document = host?.document();
-  return document?.defaultView?.getComputedStyle(document.documentElement).getPropertyValue(name).trim() ?? "";
+  return document?.defaultView?.getComputedStyle(tokenHost(document)).getPropertyValue(name).trim() ?? "";
 }
 
 export function resolvedPixels(name: string): number | null {
@@ -157,23 +161,26 @@ export function tokenValue(name: string): string {
 }
 
 export function previewToken(name: string, value: string) {
-  const root = host?.document()?.documentElement;
-  if (!root) return;
-  root.style.setProperty(name, value);
+  const document = host?.document();
+  if (!document?.documentElement) return;
+  tokenHost(document).style.setProperty(name, value);
   previewed.add(name);
 }
 
 function clearPreview(document: Document) {
-  for (const name of previewed) document.documentElement.style.removeProperty(name);
+  for (const element of [document.documentElement, document.body]) {
+    if (!element) continue;
+    for (const name of previewed) element.style.removeProperty(name);
+    if (!element.getAttribute("style")) element.removeAttribute("style");
+  }
   previewed.clear();
-  if (!document.documentElement.getAttribute("style")) document.documentElement.removeAttribute("style");
 }
 
 export async function openTheme() {
   theme.value = null;
   themeOpen.value = true;
   try {
-    theme.value = await themeApi.read();
+    theme.value = await themeApi.read(host?.file());
   } catch (error) {
     host?.say((error as Error).message, true);
   }

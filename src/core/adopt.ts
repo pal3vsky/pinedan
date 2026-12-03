@@ -9,7 +9,7 @@ import { resolveLink } from "./tabs.ts";
 type Element = DefaultTreeAdapterMap["element"];
 type Node = DefaultTreeAdapterMap["node"];
 
-export type StepKind = "assets" | "header" | "columns" | "band" | "loose" | "unwrap" | "gallery" | "embed" | "image" | "text" | "tabs" | "legacy-css";
+export type StepKind = "assets" | "header" | "columns" | "band" | "loose" | "unwrap" | "pager" | "gallery" | "embed" | "image" | "text" | "tabs" | "look" | "legacy-css";
 
 export type AdoptStep = { kind: StepKind; description: string; before: string; after: string };
 
@@ -24,15 +24,18 @@ type Converter = {
   describe: (element: Element) => string;
 };
 
-export const stepKinds: readonly StepKind[] = ["assets", "header", "columns", "band", "loose", "unwrap", "gallery", "embed", "image", "text", "tabs", "legacy-css"];
+export const stepKinds: readonly StepKind[] = ["assets", "header", "columns", "band", "loose", "unwrap", "pager", "gallery", "embed", "image", "text", "tabs", "look", "legacy-css"];
 
-export const defaultSteps: readonly StepKind[] = stepKinds.filter((kind) => kind !== "legacy-css");
+export const defaultSteps: readonly StepKind[] = stepKinds.filter((kind) => kind !== "look" && kind !== "legacy-css");
 
 const textTags = new Set(["p", "h1", "h2", "h3"]);
 const inlineTags = new Set(["a", "span", "strong", "em", "b", "i", "u", "small"]);
 const bandTags = new Set(["section", "article", "header", "footer"]);
 const looseSkip = new Set([...bandTags, "hr", "script", "style", "template", "noscript"]);
 const maxCells = 9;
+const mutedClasses = new Set(["meta", "quiet", "muted"]);
+const genericSheets = new Set(["style", "styles", "main", "site", "theme", "index", "global"]);
+const legacyColumns: Record<string, string> = { wide: "3fr 2fr", third: "34fr 66fr", about: "1fr 2fr" };
 
 export function adoptPage(html: string, { file = "index.html", steps = defaultSteps }: AdoptOptions = {}): Adoption {
   const kinds = new Set(steps);
@@ -50,6 +53,8 @@ export function adoptPage(html: string, { file = "index.html", steps = defaultSt
     if (next === current) throw new SourceError(`adopting ${found.converter.describe(found.element)} changed nothing`);
     record(found.converter.kind, found.converter.describe(found.element), next);
   }
+  const look = kinds.has("look") ? pageLook(current, file) : null;
+  if (look) record("look", `mark the page's look as "${look}"`, markLook(current, look));
   if (kinds.has("legacy-css")) record("legacy-css", "drop the page's own stylesheets", dropLegacyCss(current));
   return { html: current, steps: result };
 }
@@ -272,11 +277,37 @@ function wrapAfter(out: MagicString, html: string, element: Element, lines: stri
   else out.appendLeft(end, lines.join(""));
 }
 
+function isLegacySheet(href: string): boolean {
+  return !isKitCss(href) && !/(^|\/)theme\.css$/.test(href) && !/^([a-z][a-z\d+.-]*:|\/\/)/i.test(href);
+}
+
+export function lookOf(href: string): string | null {
+  const parts = href.split(/[?#]/)[0]!.split("/").filter((part) => part && part !== "." && part !== "..");
+  const stem = parts.at(-1)?.replace(/\.css$/i, "").toLowerCase() ?? "";
+  const name = genericSheets.has(stem) ? (parts.at(-2)?.toLowerCase() ?? "") : stem;
+  const look = name.replace(/[^a-z\d-]+/g, "-").replace(/^-+|-+$/g, "");
+  return look || null;
+}
+
+export function pageLook(html: string, file = "index.html"): string | null {
+  const body = locatedElements(html).find((element) => element.tagName === "body");
+  if (!body || attribute(body, "data-theme") !== undefined || isRedirect(html)) return null;
+  const legacy = stylesheets(html).map((link) => attribute(link, "href") ?? "").filter(isLegacySheet);
+  return legacy.length ? lookOf(posix.join(posix.dirname(file), legacy.at(-1)!)) : null;
+}
+
+export function markLook(html: string, look: string): string {
+  const body = locatedElements(html).find((element) => element.tagName === "body");
+  if (!body?.sourceCodeLocation?.startTag) throw new SourceError("page has no <body>");
+  const out = new MagicString(html);
+  spliceAttribute(out, html, body, "data-theme", look);
+  return out.toString();
+}
+
 export function dropLegacyCss(html: string): string {
   const out = new MagicString(html);
   for (const link of stylesheets(html)) {
-    const href = attribute(link, "href") ?? "";
-    if (isKitCss(href) || /^([a-z][a-z\d+.-]*:|\/\/)/i.test(href)) continue;
+    if (!isLegacySheet(attribute(link, "href") ?? "")) continue;
     const { start, end } = range(link);
     removeTag(out, html, start, end);
   }
@@ -333,7 +364,7 @@ export function convertClassicHeader(html: string, id: number, file = "index.htm
   });
   const indent = indentAt(html, range(header).start);
   const lines = [
-    openTag(html, header, [["data-block", "band"], ["data-role", "header"]]),
+    openTag(html, header, [["data-block", "band"], ["data-role", "header"], ["data-align", "center"]]),
     `  <div data-inner>`,
     `    <div data-block="text"><p>${html.slice(range(name).start, range(name).end)}</p></div>`,
     `    ${openTag(html, nav, [["data-block", "tabs"]])}`,
@@ -370,7 +401,8 @@ export function convertColumns(html: string, id: number): string {
     const kept = attribute(element, "class");
     const classAttribute = element.sourceCodeLocation!.attrs!.class!;
     out.overwrite(classAttribute.startOffset, classAttribute.endOffset, `data-block="band"`);
-    const grid = `<div${kept ? ` class="${kept}"` : ""} data-block="grid" data-cols="${Math.min(Math.max(cols, 1), 3)}">`;
+    const columns = cols === 2 ? classes(element).map((name) => legacyColumns[name]).find(Boolean) : undefined;
+    const grid = `<div${kept ? ` class="${kept}"` : ""} data-block="grid" data-cols="${Math.min(Math.max(cols, 1), 3)}"${columns ? ` style="--columns: ${columns}"` : ""}>`;
     wrapContents(out, html, element, ["<div data-inner>", grid], ["</div>", "</div>"]);
     for (const child of elementChildren(element)) {
       if (child.tagName === "div" || child.tagName === "figure") spliceAttribute(out, html, child, "data-block", "cell");
@@ -388,10 +420,15 @@ function isBand(element: Element): boolean {
   return bandTags.has(element.tagName) && inRaw(element) && !!element.sourceCodeLocation?.endTag;
 }
 
+function isSplit(element: Element): boolean {
+  return bandRole(element) !== undefined && elementChildren(element).length >= 2 && elementChildren(element).length <= 3;
+}
+
 export function convertBand(html: string, id: number): string {
   return edit(html, id, (out, element) => {
     const role = bandRole(element);
-    setAttributes(out, html, element, role ? [["data-block", "band"], ["data-role", role]] : [["data-block", "band"]]);
+    const pairs: [string, string][] = role ? [["data-block", "band"], ["data-role", role]] : [["data-block", "band"]];
+    setAttributes(out, html, element, isSplit(element) ? [...pairs, ["data-layout", "split"]] : pairs);
     wrapContents(out, html, element, ["<div data-inner>"], ["</div>"]);
   });
 }
@@ -514,6 +551,20 @@ function isTextTag(element: Element): boolean {
   return textTags.has(element.tagName) && inFlow(element);
 }
 
+function isMuted(element: Element): boolean {
+  return classes(element).some((name) => mutedClasses.has(name));
+}
+
+function sameTone(element: Element): (other: Element) => boolean {
+  return (other) => isTextTag(other) && isMuted(other) === isMuted(element);
+}
+
+function startsTextRun(element: Element): boolean {
+  if (!isTextTag(element)) return false;
+  const previous = previousElement(element);
+  return !previous || !sameTone(element)(previous);
+}
+
 function isTextBox(element: Element): boolean {
   const kids = elementChildren(element);
   return element.tagName === "div" && inFlow(element) && kids.length > 0 && onlyElements(element) && kids.every((kid) => textTags.has(kid.tagName));
@@ -524,15 +575,16 @@ function isInline(element: Element): boolean {
 }
 
 function isText(element: Element): boolean {
-  return startsRun(element, isTextTag) || isTextBox(element) || isInline(element);
+  return startsTextRun(element) || isTextBox(element) || isInline(element);
 }
 
 export function convertText(html: string, id: number): string {
   return edit(html, id, (out, element) => {
     if (isTextBox(element)) return spliceAttribute(out, html, element, "data-block", "text");
     if (isInline(element)) return wrapRange(out, html, element, element, [`<div data-block="text">`, "<p>"], ["</p>", "</div>"]);
-    const run = siblingRun(element, isTextTag);
-    wrapRange(out, html, run[0]!, run.at(-1)!, [`<div data-block="text">`], ["</div>"]);
+    const run = siblingRun(element, sameTone(element));
+    const open = isMuted(element) ? `<div data-block="text" data-tone="muted">` : `<div data-block="text">`;
+    wrapRange(out, html, run[0]!, run.at(-1)!, [open], ["</div>"]);
   });
 }
 
@@ -556,6 +608,58 @@ export function convertTabs(html: string, id: number, file = "index.html"): stri
   });
 }
 
+function isPlaceholder(element: Element): boolean {
+  return element.tagName === "span" && element.attrs.length === 0 && textOf(element) === "";
+}
+
+function pagerLinks(element: Element): Element[] {
+  return elementChildren(element).filter((kid) => kid.tagName === "a");
+}
+
+function isPager(element: Element): boolean {
+  const kids = elementChildren(element);
+  const links = pagerLinks(element);
+  return (
+    element.tagName === "nav" &&
+    inFlow(element) &&
+    !inHeaderBand(element) &&
+    onlyElements(element) &&
+    kids.length <= 2 &&
+    links.length >= 1 &&
+    kids.every((kid) => kid.tagName === "a" || isPlaceholder(kid)) &&
+    links.some((link) => textOf(link).startsWith("←") || textOf(link).endsWith("→"))
+  );
+}
+
+function textOf(node: Node): string {
+  if (node.nodeName === "#text" && "value" in node) return node.value;
+  return "childNodes" in node ? node.childNodes.map(textOf).join("").trim() : "";
+}
+
+export function convertPager(html: string, id: number): string {
+  const element = elementAt(html, id);
+  const links = pagerLinks(element);
+  const source = (link: Element) => html.slice(range(link).start, range(link).end);
+  const prev = links.find((link) => !textOf(link).endsWith("→"));
+  const next = links.find((link) => link !== prev);
+  const kept = attribute(element, "class");
+  const cell = (link: Element | undefined, align: string) => [
+    `  <div data-block="cell"${align}>`,
+    ...(link ? [`    <div data-block="text" data-tone="muted"><p>${source(link)}</p></div>`] : []),
+    `  </div>`,
+  ];
+  const lines = [
+    `<div${kept ? ` class="${kept}"` : ""} data-block="grid" data-cols="2" data-stack="never">`,
+    ...cell(prev, ""),
+    ...cell(next, ` data-align="right"`),
+    `</div>`,
+  ];
+  const indent = startsLine(html, range(element).start) ? indentAt(html, range(element).start) : "";
+  const out = new MagicString(html);
+  out.overwrite(range(element).start, range(element).end, lines.map((line, index) => (index ? indent + line : line)).join("\n"));
+  return out.toString();
+}
+
 function isClassicHeader(element: Element): boolean {
   return element.tagName === "header" && inRaw(element) && parentOf(element)!.tagName === "body" && elementChildren(element).some(isSiteName) && legacyTabs(nextElement(element)) !== null;
 }
@@ -576,6 +680,7 @@ const converters: Converter[] = [
   { kind: "band", detect: isBand, convert: convertBand, describe: (element) => `${selector(element)} → ${bandRole(element) ?? "band"}${bandRole(element) ? " band" : ""}` },
   { kind: "loose", detect: isLoose, convert: convertLoose, describe: (element) => `${selector(element)} → wrapped in a band` },
   { kind: "unwrap", detect: isUnwrappable, convert: unwrapContainer, describe: (element) => `${selector(element)} → unwrapped into the flow` },
+  { kind: "pager", detect: isPager, convert: convertPager, describe: (element) => `${selector(element)} → pager grid` },
   { kind: "gallery", detect: isGallery, convert: convertGallery, describe: (element) => `${selector(element)} → gallery of ${elementChildren(element).length} images` },
   { kind: "embed", detect: isEmbed, convert: convertEmbed, describe: (element) => `${selector(element)} → embed` },
   { kind: "image", detect: isImage, convert: convertImage, describe: (element) => `${selector(element)} → image` },

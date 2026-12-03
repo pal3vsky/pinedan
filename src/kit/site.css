@@ -21,6 +21,7 @@
   --text-h3: clamp(18px, 1rem + 0.5vw, 24px);
   --text-h2: clamp(22px, 1.1rem + 1.2vw, 36px);
   --text-h1: clamp(28px, 1.2rem + 2.4vw, 56px);
+  --leading: 1.55;
   color-scheme: light;
 }
 
@@ -50,7 +51,7 @@
   flex-direction: column;
   background: var(--color-bg);
   color: var(--color-text);
-  font: var(--text-base) / 1.55 var(--font-body);
+  font: var(--text-base) / var(--leading) var(--font-body);
   overflow-wrap: break-word;
 }
 

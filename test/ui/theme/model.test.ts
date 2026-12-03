@@ -202,6 +202,19 @@ describe("model.ts", () => {
     });
   });
 
+  describe("previewToken scopes", () => {
+    it("previews and reads tokens on the body when the page has a look", async () => {
+      theme.value = { ...sample, scope: "classic" } as never;
+      previewToken("--gap", "7px");
+      expect(frame!.body.style.getPropertyValue("--gap")).toBe("7px");
+      expect(frame!.documentElement.hasAttribute("style")).toBe(false);
+      expect(computedToken("--gap")).toBe("7px");
+      reply({ ...sample, scope: "classic", changed: [] });
+      await setTokens({ "--gap": "7px" });
+      expect(frame!.body.hasAttribute("style")).toBe(false);
+    });
+  });
+
   describe("openTheme", () => {
     it("opens the panel and loads the theme", async () => {
       reply(sample);
@@ -323,6 +336,12 @@ describe("model.ts", () => {
       reply(sample);
       expect(await themeApi.read()).toEqual(sample as never);
       expect(calls[0]!.url).toBe("/__pinedan/api/theme");
+    });
+
+    it("asks for the page's look when given the page", async () => {
+      reply(sample);
+      await themeApi.read("work/a b.html");
+      expect(calls[0]!.url).toBe("/__pinedan/api/theme?page=work%2Fa%20b.html");
     });
   });
 });

@@ -12,12 +12,14 @@ import {
   googleParam,
   googleUrl,
   linkTheme,
+  pageScope,
   pruneFonts,
   readTheme,
   removeFont,
   setGoogleFont,
   setToken,
   setTokens,
+  scopeSelector,
 } from "../../src/core/theme.ts";
 import { themeCss } from "../../src/kit/templates.ts";
 
@@ -34,7 +36,66 @@ body { line-height: 1.2; }
 }
 `;
 
+const looks = `:root {
+  --color-bg: #fff;
+}
+
+[data-theme="classic"] {
+  --color-accent: #5199a8;
+}
+
+[data-theme='benslop'] {
+  --color-accent: #111;
+}
+
+[data-theme="classic"] {
+  padding-bottom: 100px;
+  & a { --color-accent: red; color: var(--color-accent); }
+}
+`;
+
 describe("theme.ts", () => {
+  describe("scopeSelector", () => {
+    it("selects the pages marked with that look", () => {
+      expect(scopeSelector("classic")).toBe(`[data-theme="classic"]`);
+    });
+  });
+
+  describe("pageScope", () => {
+    it("reads the look from the page's body", () => {
+      expect(pageScope(`<html><head></head><body data-theme="benslop"><p>x</p></body></html>`)).toBe("benslop");
+      expect(pageScope(`<html><head></head><body><p>x</p></body></html>`)).toBeNull();
+      expect(pageScope(`<p>x</p>`)).toBeNull();
+    });
+  });
+
+  describe("readTheme scopes", () => {
+    it("lays the scope's tokens over the root tokens and skips rules with nested blocks", () => {
+      expect(readTheme(looks).tokens).toEqual({ "--color-bg": "#fff" });
+      expect(readTheme(looks, "classic").tokens).toEqual({ "--color-bg": "#fff", "--color-accent": "#5199a8" });
+      expect(readTheme(looks, "benslop").tokens).toEqual({ "--color-bg": "#fff", "--color-accent": "#111" });
+      expect(readTheme(looks, "other").tokens).toEqual({ "--color-bg": "#fff" });
+    });
+  });
+
+  describe("setToken scopes", () => {
+    it("changes and removes a token inside its scope only", () => {
+      expect(setToken(looks, "--color-accent", "#000", "classic")).toBe(looks.replace("#5199a8", "#000"));
+      expect(setToken(looks, "--color-accent", "#000", "benslop")).toBe(looks.replace("#111", "#000"));
+      expect(setToken(looks, "--color-accent", null, "classic")).toBe(looks.replace("  --color-accent: #5199a8;\n", ""));
+    });
+
+    it("adds new tokens to the scope's token rule, or a new scoped rule", () => {
+      expect(setToken(looks, "--gap", "10px", "classic")).toBe(looks.replace("--color-accent: #5199a8;", "--color-accent: #5199a8;\n  --gap: 10px;"));
+      expect(setToken(looks, "--gap", "10px", "fresh")).toBe(`${looks}\n[data-theme="fresh"] {\n  --gap: 10px;\n}\n`);
+      expect(setTokens(":root {\n}\n", { "--gap": "1px" }, "a")).toBe(`:root {\n}\n\n[data-theme="a"] {\n  --gap: 1px;\n}\n`);
+    });
+
+    it("refuses scope names that are not plain words", () => {
+      expect(() => setToken(looks, "--gap", "1px", `x"] body { color: red } [x="`)).toThrow("not a theme scope");
+    });
+  });
+
   describe("readTheme", () => {
     it("reads the tokens of a scaffolded theme", () => {
       const theme = readTheme(themeCss());

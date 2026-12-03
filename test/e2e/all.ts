@@ -18,6 +18,8 @@ const suites: Suite[] = [
   { name: "kit", args: () => [], env: (shots) => ({ KIT_SHOTS: shots }) },
   { name: "rebuild", args: () => [], env: (shots) => ({ REBUILD_SHOTS: shots }) },
   { name: "rehearsal", args: (copy, shots) => [copy, shots] },
+  { name: "migration", args: (_, shots) => [danRepo, shots] },
+  { name: "migrated", args: (_, shots) => [danRepo, shots] },
 ];
 
 const results: { name: string; passed: number; ok: boolean; seconds: number }[] = [];
