@@ -19,6 +19,28 @@ function failure(error: unknown): Response {
   throw error;
 }
 
+export function errorResponse(error: unknown): Response {
+  const message = error instanceof Error ? error.message : String(error);
+  if (error instanceof SourceError) return Response.json({ error: message }, { status: 409 });
+  if (error instanceof SyntaxError || error instanceof TypeError) return Response.json({ error: `Bad request: ${message}` }, { status: 400 });
+  return Response.json({ error: message }, { status: 500 });
+}
+
+function guarded(table: RouteTable[string]): RouteTable[string] {
+  return Object.fromEntries(
+    Object.entries(table).map(([method, handler]) => [
+      method,
+      async (req: Request) => {
+        try {
+          return await handler!(req);
+        } catch (error) {
+          return errorResponse(error);
+        }
+      },
+    ]),
+  );
+}
+
 export function startServer({ site, port, shell, inject, assets = {}, routes: extra = {} }: ServerOptions) {
   const routes: Record<string, HTMLBundle | RouteTable[string]> = {
     ...extra,
@@ -39,6 +61,7 @@ export function startServer({ site, port, shell, inject, assets = {}, routes: ex
       POST: () => site.undo().then((result) => Response.json(result), failure),
     },
   };
+  for (const [path, table] of Object.entries(routes)) if (path.startsWith("/__pinedan/api/")) routes[path] = guarded(table as RouteTable[string]);
   if (shell) routes["/__pinedan/"] = shell;
   return Bun.serve({
     port,
