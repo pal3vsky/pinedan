@@ -168,6 +168,13 @@ describe("structure.ts", () => {
       expect(insertHtml(`<div>\n</div>`, { target: 0, position: "prepend" }, "<p>x</p>")).toBe(`<div>\n  <p>x</p>\n</div>`);
     });
 
+    it("opens an empty one-line container onto its own lines", () => {
+      const html = `<div>\n  <div data-block="cell"></div>\n</div>`;
+      const expected = `<div>\n  <div data-block="cell">\n    <p>x</p>\n  </div>\n</div>`;
+      expect(insertHtml(html, { target: 1, position: "append" }, "<p>x</p>")).toBe(expected);
+      expect(insertHtml(html, { target: 1, position: "prepend" }, "<p>x</p>")).toBe(expected);
+    });
+
     it("prepends on its own line before leading text", () => {
       expect(insertHtml(`<div>\n  hello <b>x</b>\n</div>`, { target: 0, position: "prepend" }, "<p>y</p>")).toBe(`<div>\n  <p>y</p>\n  hello <b>x</b>\n</div>`);
     });
