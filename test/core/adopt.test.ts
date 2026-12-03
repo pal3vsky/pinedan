@@ -276,16 +276,38 @@ describe("adopt.ts", () => {
   });
 
   describe("convertGallery", () => {
-    it("turns linked images into grid cells", () => {
+    it("turns linked images into a gallery of image blocks with the declared columns", () => {
       const html = page(`<div data-inner>\n<div class="gallery cols-4"><a href="a.jpg"><img src="a.jpg" alt=""></a><img src="b.jpg" alt=""></div>\n</div>`);
       expect(convertGallery(html, idOf(html, (_, attrs) => attrs.class === "gallery cols-4"))).toContain(
-        `<div class="gallery cols-4" data-block="grid" data-cols="3" style="--cell-ratio: 4/3"><div data-block="cell"><figure data-block="image"><a href="a.jpg"><img src="a.jpg" alt=""></a></figure></div><div data-block="cell"><figure data-block="image"><img src="b.jpg" alt=""></figure></div></div>`,
+        `<div class="gallery cols-4" data-block="gallery" data-cols="4" style="--cell-ratio: 4/3"><figure data-block="image"><a href="a.jpg"><img src="a.jpg" alt=""></a></figure><figure data-block="image"><img src="b.jpg" alt=""></figure></div>`,
       );
     });
 
-    it("leaves the cell ratio off unclassed image runs", () => {
+    it("leaves the cell ratio off unclassed image runs and defaults to three columns", () => {
       const html = page(`<div data-inner>\n<div><img src="a" alt=""><img src="b" alt=""></div>\n</div>`);
-      expect(convertGallery(html, tagId(html, "div", 1))).toContain(`<div data-block="grid" data-cols="3"><div data-block="cell">`);
+      expect(convertGallery(html, tagId(html, "div", 1))).toContain(`<div data-block="gallery" data-cols="3"><figure data-block="image"><img src="a" alt=""></figure>`);
+    });
+
+    it("keeps the columns between two and four", () => {
+      const one = page(`<div data-inner>\n<div class="cols-1"><img src="a" alt=""><img src="b" alt=""></div>\n</div>`);
+      const six = page(`<div data-inner>\n<div class="cols-6"><img src="a" alt=""><img src="b" alt=""></div>\n</div>`);
+      expect(convertGallery(one, tagId(one, "div", 1))).toContain(`data-cols="2"`);
+      expect(convertGallery(six, tagId(six, "div", 1))).toContain(`data-cols="4"`);
+    });
+
+    it("adopts any number of images, inside cells too", () => {
+      const images = `<a href="x.jpg"><img src="x.jpg" alt=""></a>`.repeat(12);
+      const html = page(`<main>\n<section class="row"><div class="col media"><div class="gallery cols-3">${images}</div></div><div class="col"><p>x</p></div></section>\n</main>`);
+      const { html: out, steps } = adoptPage(html);
+      expect(steps.map((step) => step.description)).toContain("div.gallery.cols-3 → gallery of 12 images");
+      expect(out.match(/<figure data-block="image">/g)!.length).toBe(12);
+      expect(out).toContain(`<div class="col media" data-block="cell"><div class="gallery cols-3" data-block="gallery" data-cols="3"`);
+      expect(invalidNesting(blockTree(out))).toEqual([]);
+    });
+
+    it("leaves a one-image wrapper raw", () => {
+      const html = page(`<div data-inner>\n<div class="gallery"><a href="x.jpg"><img src="x.jpg" alt=""></a></div>\n</div>`);
+      expect(adoptPlan(html).map((step) => step.kind)).toEqual(["assets"]);
     });
   });
 

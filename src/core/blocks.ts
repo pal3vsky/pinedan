@@ -5,7 +5,7 @@ import type { Position } from "./structure.ts";
 type Element = DefaultTreeAdapterMap["element"];
 type ParentNode = DefaultTreeAdapterMap["parentNode"];
 
-export type BlockType = "band" | "inner" | "text" | "image" | "embed" | "grid" | "cell" | "tabs" | "spacer" | "divider";
+export type BlockType = "band" | "inner" | "text" | "image" | "embed" | "grid" | "gallery" | "cell" | "tabs" | "spacer" | "divider";
 
 export type NodeType = BlockType | "raw";
 
@@ -26,8 +26,8 @@ export type BlockNode = {
   range: { start: number; end: number };
 };
 
-const flow: NodeType[] = ["text", "image", "embed", "grid", "spacer", "divider", "raw"];
-const cellFlow: NodeType[] = ["text", "image", "embed", "spacer", "divider", "raw"];
+const flow: NodeType[] = ["text", "image", "embed", "grid", "gallery", "spacer", "divider", "raw"];
+const cellFlow: NodeType[] = ["text", "image", "embed", "gallery", "spacer", "divider", "raw"];
 const rawChildren: NodeType[] = ["band", "text", "image", "embed", "tabs", "spacer", "divider", "raw"];
 
 function attribute(element: Element, name: string): string | undefined {
@@ -52,6 +52,7 @@ export const blocks: Record<NodeType, Block> = {
   image: define("image", "Image", "image", ["raw"]),
   embed: define("embed", "Embed", "code-xml", ["raw"]),
   grid: define("grid", "Grid", "layout-grid", ["cell"]),
+  gallery: define("gallery", "Gallery", "images", ["image"]),
   cell: define("cell", "Cell", "square", cellFlow),
   tabs: define("tabs", "Tabs", "panel-top", ["raw"]),
   spacer: define("spacer", "Spacer", "move-vertical", []),

@@ -118,10 +118,6 @@ function inFlow(element: Element): boolean {
   return !adopted(element) && (type === "inner" || type === "cell");
 }
 
-function inInner(element: Element): boolean {
-  return !adopted(element) && typeOf(parentOf(element)) === "inner";
-}
-
 function inRaw(element: Element): boolean {
   return !adopted(element) && typeOf(parentOf(element)) === "raw" && parentOf(element)!.tagName !== "head";
 }
@@ -439,16 +435,16 @@ function isPicture(element: Element): boolean {
 
 function isGallery(element: Element): boolean {
   const kids = elementChildren(element);
-  return element.tagName === "div" && inInner(element) && kids.length >= 2 && kids.length <= maxCells && onlyElements(element) && kids.every(isPicture);
+  return element.tagName === "div" && inFlow(element) && kids.length >= 2 && onlyElements(element) && kids.every(isPicture);
 }
 
 export function convertGallery(html: string, id: number): string {
   return edit(html, id, (out, element) => {
     const declared = classes(element).map((name) => /^cols-(\d)$/.exec(name)?.[1]).find(Boolean);
-    const cols = Math.min(Number(declared ?? 3), 3);
+    const cols = Math.min(Math.max(Number(declared ?? 3), 2), 4);
     const ratio = classes(element).some((name) => name === "gallery" || name === "grid");
-    setAttributes(out, html, element, [["data-block", "grid"], ["data-cols", `${cols}`], ...(ratio ? [["style", "--cell-ratio: 4/3"] as [string, string]] : [])]);
-    for (const child of elementChildren(element)) wrapRange(out, html, child, child, [`<div data-block="cell">`, `<figure data-block="image">`], ["</figure>", "</div>"]);
+    setAttributes(out, html, element, [["data-block", "gallery"], ["data-cols", `${cols}`], ...(ratio ? [["style", "--cell-ratio: 4/3"] as [string, string]] : [])]);
+    for (const child of elementChildren(element)) wrapRange(out, html, child, child, [`<figure data-block="image">`], ["</figure>"]);
   });
 }
 
@@ -580,7 +576,7 @@ const converters: Converter[] = [
   { kind: "band", detect: isBand, convert: convertBand, describe: (element) => `${selector(element)} → ${bandRole(element) ?? "band"}${bandRole(element) ? " band" : ""}` },
   { kind: "loose", detect: isLoose, convert: convertLoose, describe: (element) => `${selector(element)} → wrapped in a band` },
   { kind: "unwrap", detect: isUnwrappable, convert: unwrapContainer, describe: (element) => `${selector(element)} → unwrapped into the flow` },
-  { kind: "gallery", detect: isGallery, convert: convertGallery, describe: (element) => `${selector(element)} → grid of ${elementChildren(element).length} images` },
+  { kind: "gallery", detect: isGallery, convert: convertGallery, describe: (element) => `${selector(element)} → gallery of ${elementChildren(element).length} images` },
   { kind: "embed", detect: isEmbed, convert: convertEmbed, describe: (element) => `${selector(element)} → embed` },
   { kind: "image", detect: isImage, convert: convertImage, describe: (element) => `${selector(element)} → image` },
   { kind: "text", detect: isText, convert: convertText, describe: (element) => `${selector(element)} → text` },

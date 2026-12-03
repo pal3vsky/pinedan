@@ -12,7 +12,7 @@
   };
 
   const setOf = (img) =>
-    (img.matches(figureImage) && (img.closest('[data-block="grid"]') || img.closest('[data-block="band"]'))) ||
+    (img.matches(figureImage) && img.closest('[data-block="gallery"], [data-block="grid"], [data-block="band"]')) ||
     img.closest(".grid, .stack, .media") ||
     img.closest("section, article, main") ||
     document.body;

@@ -8,6 +8,7 @@ export type BandOptions = {
   role?: "header" | "footer";
   layout?: "split";
   align?: Align;
+  gutter?: "none";
   height?: number;
   background?: string;
   inner: string[];
@@ -20,6 +21,8 @@ export type EmbedOptions = { url: string; src: string; title: string; ratio?: st
 export type LinkEmbedOptions = { url: string; label: string };
 
 export type GridOptions = { cols: 1 | 2 | 3; cells: string[]; ratio?: string; columns?: string; stack?: "never" };
+
+export type GalleryOptions = { cols?: 2 | 3 | 4; ratio?: string; images: string[] };
 
 export type Tab = { href: string; label: string };
 
@@ -70,13 +73,13 @@ function styleOf(properties: [string, string | undefined][]): string | undefined
   return set.length ? set.map(([name, value]) => `${name}: ${value}`).join("; ") : undefined;
 }
 
-export function band({ role, layout, align, height, background, inner }: BandOptions): string {
+export function band({ role, layout, align, gutter, height, background, inner }: BandOptions): string {
   const tag = role ?? "section";
   const style = styleOf([
     ["--band-h", height === undefined ? undefined : `${height}px`],
     ["--band-bg", background],
   ]);
-  const open = `<${tag}${attributes([["data-block", "band"], ["data-role", role], ["data-layout", layout], ["data-align", align], ["style", style]])}>`;
+  const open = `<${tag}${attributes([["data-block", "band"], ["data-role", role], ["data-layout", layout], ["data-align", align], ["data-gutter", gutter], ["style", style]])}>`;
   return container(open, `</${tag}>`, [container("<div data-inner>", "</div>", inner)]);
 }
 
@@ -117,6 +120,11 @@ export function grid({ cols, cells, ratio, columns, stack }: GridOptions): strin
     "</div>",
     cells,
   );
+}
+
+export function gallery({ cols = 3, ratio, images }: GalleryOptions): string {
+  const style = styleOf([["--cell-ratio", ratio]]);
+  return container(`<div${attributes([["data-block", "gallery"], ["data-cols", `${cols}`], ["style", style]])}>`, "</div>", images);
 }
 
 export function pager({ prev, next }: PagerOptions): string {

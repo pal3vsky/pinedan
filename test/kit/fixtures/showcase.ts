@@ -3,6 +3,7 @@ import {
   cell,
   divider,
   embed,
+  gallery,
   grid,
   image,
   linkEmbed,
@@ -18,6 +19,7 @@ const pages = [
   { href: "showcase-short.html", label: "short header" },
   { href: "dan-pax.html", label: "pax rebuild" },
   { href: "#grids", label: "grids" },
+  { href: "#galleries", label: "galleries" },
   { href: "#embeds", label: "embeds & links" },
 ];
 
@@ -54,6 +56,26 @@ function grids(): string[] {
   return blocks;
 }
 
+function galleries(): string[] {
+  const photos = (count: number) =>
+    Array.from({ length: count }, (_, index) => {
+      const name = ["wide", "tall", "small"][index % 3];
+      return image({ src: `images/${name}.svg`, alt: `Gallery photo ${index + 1}` });
+    });
+  return [
+    text(`<h2 id="galleries">Galleries</h2><p>Any number of photos in 2 to 4 columns. <small>Two columns on phones.</small></p>`),
+    ...([2, 3, 4] as const).flatMap((cols) => [text(`<h3>${cols} columns</h3>`), gallery({ cols, images: photos(cols * 2 + 1) })]),
+    text(`<h3>4 columns, cropped to 4/3</h3>`),
+    gallery({ cols: 4, ratio: "4/3", images: photos(12) }),
+    text(`<h3>Inside a grid cell</h3>`),
+    grid({
+      cols: 2,
+      columns: "3fr 2fr",
+      cells: [cell([frame(), gallery({ ratio: "4/3", images: photos(3) })]), cell([text(`<p>A media column with a video and a gallery, text beside it.</p>`)])],
+    }),
+  ];
+}
+
 function alignments(): string[] {
   return (["left", "center", "right"] as const).map((align) =>
     band({
@@ -87,6 +109,12 @@ function main(): string[] {
     }),
     ...alignments(),
     band({ inner: grids() }),
+    band({ inner: galleries() }),
+    band({
+      gutter: "none",
+      background: "#f6f6f4",
+      inner: [text(`<p>A band with no side gutter of its own, for pages whose body is already padded.</p>`)],
+    }),
     band({
       inner: [
         text(`<h2 id="embeds">Embeds</h2><p>16/9 by default, 4/3 when set, and inside a grid.</p>`),
