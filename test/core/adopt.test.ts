@@ -11,11 +11,15 @@ import {
   convertGallery,
   convertImage,
   convertLoose,
+  convertPager,
   convertTabs,
   convertText,
   defaultSteps,
   dropLegacyCss,
   kitHref,
+  lookOf,
+  markLook,
+  pageLook,
   stepKinds,
   unwrapContainer,
 } from "../../src/core/adopt.ts";
@@ -92,7 +96,7 @@ describe("adopt.ts", () => {
       expect(steps.map((step) => step.kind)).toEqual(["assets", "header", "columns", "image", "text"]);
       expect(steps[2]!.description).toBe("section.row.third → band with a 2-column grid");
       expect(steps[2]!.before.startsWith(`<section class="row third">\n<div class="col media">\n<img`)).toBe(true);
-      expect(steps[2]!.after.startsWith(`<section data-block="band">\n<div data-inner>\n<div class="row third" data-block="grid" data-cols="2">\n<div class="col media" data-block="cell">\n<img`)).toBe(true);
+      expect(steps[2]!.after.startsWith(`<section data-block="band">\n<div data-inner>\n<div class="row third" data-block="grid" data-cols="2" style="--columns: 34fr 66fr">\n<div class="col media" data-block="cell">\n<img`)).toBe(true);
     });
 
     it("only runs the chosen steps", async () => {
@@ -253,6 +257,12 @@ describe("adopt.ts", () => {
       expect(adoptPlan(page(`<header></header>`)).map((step) => step.description)).toEqual(["link the kit's site.css and site.js", "header → header band"]);
     });
 
+    it("lays out a body header or footer holding two or three blocks side by side", () => {
+      const html = page(`<header>\n  <a href="./">name</a>\n  <nav><a href="./">a</a></nav>\n</header>\n<footer><span>a</span><span>b</span><span>c</span><span>d</span></footer>`);
+      expect(convertBand(html, tagId(html, "header"))).toContain(`<header data-block="band" data-role="header" data-layout="split">`);
+      expect(convertBand(html, tagId(html, "footer"))).toContain(`<footer data-block="band" data-role="footer"><div data-inner>`);
+    });
+
     it("refuses elements without a closing tag in the source", () => {
       const html = `<html><head></head><body><section>x</body></html>`;
       expect(() => convertBand(html, tagId(html, "section"))).toThrow("<section> has no closing tag");
@@ -345,6 +355,90 @@ describe("adopt.ts", () => {
       expect(convertText(html, tagId(html, "h1"))).toContain(`<div data-inner>\n<div data-block="text">\n<h1>a</h1>\n<p>b</p>\n</div>\n<div class="text">`);
       expect(convertText(html, idOf(html, (_, attrs) => attrs.class === "text"))).toContain(`<div class="text" data-block="text">`);
       expect(convertText(html, tagId(html, "a"))).toContain(`<div data-block="text"><p><a href="x">d</a></p></div>`);
+    });
+  });
+
+  describe("convertColumns styles", () => {
+    it("keeps the legacy uneven columns as a --columns grid", () => {
+      const html = page(`<main>\n<section class="row wide"><div class="col"></div><div class="col"></div></section>\n</main>`);
+      expect(convertColumns(html, tagId(html, "section"))).toContain(`<div class="row wide" data-block="grid" data-cols="2" style="--columns: 3fr 2fr">`);
+    });
+  });
+
+  describe("convertText tones", () => {
+    it("splits a run where muted meta lines start and end", () => {
+      const html = page(`<div data-inner>\n<h1>a</h1>\n<p class="meta">2022</p>\n<p class="meta quiet">x</p>\n<p>b</p>\n</div>`);
+      const { html: out } = adoptPage(html);
+      expect(out).toContain(`<div data-block="text"><h1>a</h1></div>\n<div data-block="text" data-tone="muted">\n<p class="meta">2022</p>\n<p class="meta quiet">x</p>\n</div>\n<div data-block="text"><p>b</p></div>`);
+    });
+  });
+
+  describe("convertPager", () => {
+    it("turns a previous / next nav into a two-cell grid that never stacks", () => {
+      const html = page(`<div data-inner>\n<nav class="pager"><a href="a.html">← A</a><a href="b.html">B →</a></nav>\n</div>`);
+      expect(convertPager(html, tagId(html, "nav"))).toContain(
+        [
+          `<div class="pager" data-block="grid" data-cols="2" data-stack="never">`,
+          `  <div data-block="cell">`,
+          `    <div data-block="text" data-tone="muted"><p><a href="a.html">← A</a></p></div>`,
+          `  </div>`,
+          `  <div data-block="cell" data-align="right">`,
+          `    <div data-block="text" data-tone="muted"><p><a href="b.html">B →</a></p></div>`,
+          `  </div>`,
+          `</div>`,
+        ].join("\n"),
+      );
+    });
+
+    it("keeps an empty cell for a missing side and adopts only arrow navs", () => {
+      const html = page(`<div data-inner>\n  <nav><span></span><a href="b.html">B →</a></nav>\n</div>`);
+      const out = convertPager(html, tagId(html, "nav"));
+      expect(out).toContain(`  <div data-block="grid" data-cols="2" data-stack="never">\n    <div data-block="cell">\n    </div>\n    <div data-block="cell" data-align="right">`);
+      const plain = page(`<div data-inner>\n<nav><a href="a.html">A</a><a href="b.html">B</a></nav>\n</div>`);
+      expect(adoptPlan(plain).map((step) => step.kind)).toEqual(["assets"]);
+      const filled = page(`<div data-inner>\n<nav><span>x</span><a href="b.html">B →</a></nav>\n</div>`);
+      expect(adoptPlan(filled).map((step) => step.kind)).toEqual(["assets"]);
+    });
+  });
+
+  describe("lookOf", () => {
+    it("names a look after its stylesheet, or its folder when the name is generic", () => {
+      expect(lookOf("classic.css")).toBe("classic");
+      expect(lookOf("benslop/style.css?v=2")).toBe("benslop");
+      expect(lookOf("../Old Site/main.css")).toBe("old-site");
+      expect(lookOf("style.css")).toBeNull();
+    });
+  });
+
+  describe("pageLook", () => {
+    it("reads the look of the page's last legacy stylesheet relative to the page", () => {
+      expect(pageLook(page(`<p>x</p>`, `<link rel="stylesheet" href="../style.css">\n<link rel="stylesheet" href="../site.css">`), "benslop/work/a.html")).toBe("benslop");
+      expect(pageLook(page(`<p>x</p>`, `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=X">\n<link rel="stylesheet" href="classic.css">`))).toBe("classic");
+    });
+
+    it("has no look for marked, kit-only, redirect or bodiless pages", () => {
+      expect(pageLook(page(`<p>x</p>`).replace("<body>", `<body data-theme="x">`))).toBeNull();
+      expect(pageLook(page(`<p>x</p>`, `<link rel="stylesheet" href="site.css"><link rel="stylesheet" href="theme.css">`))).toBeNull();
+      expect(pageLook(page(`<p>x</p>`, `<meta http-equiv="refresh" content="0; url=../"><link rel="stylesheet" href="a.css">`))).toBeNull();
+      expect(pageLook(`<link rel="stylesheet" href="a.css">`)).toBeNull();
+    });
+  });
+
+  describe("markLook", () => {
+    it("sets the look on the body", () => {
+      expect(markLook(page(`<p>x</p>`), "classic")).toContain(`<body data-theme="classic">`);
+    });
+
+    it("refuses pages without a body tag in the source", () => {
+      expect(() => markLook(`<p>x</p>`, "classic")).toThrow("page has no <body>");
+    });
+
+    it("runs only when asked and after the other steps", () => {
+      const html = page(`<main>\n<p>x</p>\n</main>`, `<link rel="stylesheet" href="classic.css">`);
+      expect(adoptPlan(html).map((step) => step.kind)).not.toContain("look");
+      const steps = adoptPlan(html, { steps: stepKinds });
+      expect(steps.map((step) => step.kind).slice(-2)).toEqual(["look", "legacy-css"]);
+      expect(steps.at(-2)!.description).toBe(`mark the page's look as "classic"`);
     });
   });
 

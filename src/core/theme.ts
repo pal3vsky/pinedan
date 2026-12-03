@@ -107,8 +107,32 @@ function stripComments(text: string): string {
   return text.replace(/\/\*[\s\S]*?(\*\/|$)/g, "");
 }
 
-function rootRules(css: string): (Item & { body: Span })[] {
-  return items(css).filter((item): item is Item & { body: Span } => item.body !== null && item.at === null && stripComments(item.prelude).replace(/\s+/g, "") === ":root");
+type Rule = Item & { body: Span };
+
+export function scopeSelector(scope: string): string {
+  return `[data-theme="${scope}"]`;
+}
+
+function preludeKey(prelude: string): string {
+  return stripComments(prelude).replace(/\s+/g, "").replace(/'/g, '"');
+}
+
+function rulesFor(css: string, selector: string): Rule[] {
+  return items(css).filter((item): item is Rule => item.body !== null && item.at === null && preludeKey(item.prelude) === preludeKey(selector));
+}
+
+function rootRules(css: string): Rule[] {
+  return rulesFor(css, ":root");
+}
+
+function tokenRules(css: string, scope: string | null): Rule[] {
+  if (scope === null) return rootRules(css);
+  return rulesFor(css, scopeSelector(scope)).filter((rule) => !css.slice(rule.body.start, rule.body.end).includes("{"));
+}
+
+export function pageScope(html: string): string | null {
+  const body = locatedElements(html).find((element) => element.tagName === "body");
+  return (body && attribute(body, "data-theme")) || null;
 }
 
 function unquote(value: string): string {
@@ -153,9 +177,9 @@ function faceFamily(css: string, item: Item): ThemeFont | null {
   return { family: unquote(family.value), source: "face", ...(url ? { url } : {}) };
 }
 
-export function readTheme(css: string): Theme {
+export function readTheme(css: string, scope: string | null = null): Theme {
   const tokens: Record<string, string> = {};
-  for (const rule of rootRules(css))
+  for (const rule of [...rootRules(css), ...(scope === null ? [] : tokenRules(css, scope))])
     for (const declaration of declarations(css, rule.body)) if (declaration.name.startsWith("--")) tokens[declaration.name] = declaration.value;
   const fonts: ThemeFont[] = [];
   for (const item of items(css)) {
@@ -231,11 +255,12 @@ function addDeclaration(css: string, body: Span, line: string): string {
   return splice(css, last.end, last.end, `${glue}${gap}${line}`);
 }
 
-export function setToken(css: string, name: string, value: string | null): string {
+export function setToken(css: string, name: string, value: string | null, scope: string | null = null): string {
   checkName(name);
+  if (scope !== null) checkScope(scope);
   const next = value?.trim() ?? null;
   if (next !== null) checkValue(next);
-  const rules = rootRules(css);
+  const rules = tokenRules(css, scope);
   const existing = rules.flatMap((rule) => declarations(css, rule.body)).filter((declaration) => declaration.name === name).at(-1);
   if (existing) {
     if (next === null) return removeSpan(css, existing.start, existing.end);
@@ -246,11 +271,15 @@ export function setToken(css: string, name: string, value: string | null): strin
   const rule = rules.at(-1);
   if (rule) return addDeclaration(css, rule.body, line);
   const base = css && !css.endsWith("\n") ? `${css}\n` : css;
-  return `${base}${base ? "\n" : ""}:root {\n  ${line}\n}\n`;
+  return `${base}${base ? "\n" : ""}${scope === null ? ":root" : scopeSelector(scope)} {\n  ${line}\n}\n`;
 }
 
-export function setTokens(css: string, tokens: Record<string, string | null>): string {
-  return Object.entries(tokens).reduce((current, [name, value]) => setToken(current, name, value), css);
+function checkScope(scope: string) {
+  if (!/^[a-z\d][a-z\d-]*$/.test(scope)) throw new SourceError(`not a theme scope: ${scope}`);
+}
+
+export function setTokens(css: string, tokens: Record<string, string | null>, scope: string | null = null): string {
+  return Object.entries(tokens).reduce((current, [name, value]) => setToken(current, name, value, scope), css);
 }
 
 function checkFamily(family: string) {

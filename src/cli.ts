@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { relative } from "node:path";
 import { Site } from "./core/site.ts";
+import { adoptSite, describeAdoption, parseAdoptArgs } from "./kit/adopt.ts";
 import { ScaffoldError, createSite, parseNewArgs, updateKit } from "./kit/scaffold.ts";
 import { routes as adoptRoutes } from "./routes/adopt.ts";
 import { routes as layoutRoutes } from "./routes/layout.ts";
@@ -29,6 +30,11 @@ async function refreshKit(args: string[]) {
   for (const { file, status } of await updateKit(dir)) console.log(`${status.padEnd(9)} ${file}`);
 }
 
+async function adopt(args: string[]) {
+  const { dir, ...options } = parseAdoptArgs(args);
+  for (const line of describeAdoption(await adoptSite(dir, options), !!options.plan)) console.log(line);
+}
+
 function serve(root: string) {
   const port = Number(Bun.env.PORT ?? 8100);
   const site = new Site(root);
@@ -42,6 +48,7 @@ const [command, ...args] = Bun.argv.slice(2);
 try {
   if (command === "new") await newSite(args);
   else if (command === "update-kit") await refreshKit(args);
+  else if (command === "adopt") await adopt(args);
   else serve(command && !command.startsWith("--") ? command : "site");
 } catch (error) {
   if (!(error instanceof ScaffoldError)) throw error;
