@@ -12,7 +12,7 @@ const presets = [
 ];
 
 const fixtures = join(import.meta.dir, "../kit/fixtures");
-const danSite = join(Bun.env.HOME ?? "", "dev/friends/danielfreder.com/site");
+const danSite = join(Bun.env.DAN_REPO ?? join(Bun.env.HOME ?? "", "dev/friends/danielfreder.com"), "site");
 const out = Bun.env.KIT_SHOTS ?? join(tmpdir(), "pinedan-kit-shots");
 
 const root = await mkdtemp(join(tmpdir(), "pinedan-kit-"));

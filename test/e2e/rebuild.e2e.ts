@@ -13,7 +13,7 @@ type Block = { html: string; cells?: string[][] };
 
 const repo = join(import.meta.dir, "../..");
 const cli = join(repo, "src/cli.ts");
-const danRepo = join(Bun.env.HOME ?? "", "dev/friends/danielfreder.com");
+const danRepo = Bun.env.DAN_REPO ?? join(Bun.env.HOME ?? "", "dev/friends/danielfreder.com");
 const original = join(danRepo, "site");
 const out = Bun.env.REBUILD_SHOTS ?? join(tmpdir(), "pinedan-rebuild-shots");
 const work = await mkdtemp(join(tmpdir(), "pinedan-rebuild-"));
