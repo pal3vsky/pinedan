@@ -16,10 +16,11 @@ export const publishOpen = signal(false);
 const run = signal<Run>({ phase: "idle" });
 const message = signal("");
 const syncing = signal(false);
+const checking = signal(false);
 
 const button = createRef<HTMLButtonElement>();
 let timer: ReturnType<typeof setTimeout> | undefined;
-let loading: Promise<void> | null = null;
+let asked = 0;
 
 async function request<T>(path: string, method = "GET", body?: unknown): Promise<T | Failure> {
   try {
@@ -34,12 +35,10 @@ async function request<T>(path: string, method = "GET", body?: unknown): Promise
   }
 }
 
-export function loadPublishStatus(): Promise<void> {
-  loading ??= request<Status>("publish/status").then((status) => {
-    publishStatus.value = status;
-    loading = null;
-  });
-  return loading;
+export async function loadPublishStatus(): Promise<void> {
+  const ticket = ++asked;
+  const status = await request<Status>("publish/status");
+  if (ticket === asked) publishStatus.value = status;
 }
 
 export function refreshPublishSoon(delay = 1500) {
@@ -81,7 +80,8 @@ async function getLatest() {
 export function openPublish() {
   publishOpen.value = true;
   if (run.peek().phase !== "publishing" && run.peek().phase !== "connecting") run.value = { phase: "idle" };
-  void loadPublishStatus();
+  checking.value = true;
+  void loadPublishStatus().then(() => (checking.value = false));
 }
 
 function StepIcon({ state }: { state: StepState }) {
@@ -152,7 +152,7 @@ function PublishSheet() {
       </div>
       <div class="sheet-body">
         {current.pulled !== undefined && <p class="notice">Got {current.pulled ? `${current.pulled} newer change${current.pulled === 1 ? "" : "s"}` : "everything"} from GitHub. You can publish now.</p>}
-        {status === null ? (
+        {status === null || (checking.value && current.phase === "idle") ? (
           <p class="muted">Checking for changes…</p>
         ) : !status.ok && current.phase === "idle" ? (
           <FailureNote failure={status} />
