@@ -179,6 +179,15 @@ export async function openTheme() {
   }
 }
 
+export async function refreshTheme() {
+  if (!themeOpen.peek()) return;
+  try {
+    theme.value = await themeApi.read();
+  } catch (error) {
+    host?.say((error as Error).message, true);
+  }
+}
+
 export function closeTheme() {
   themeOpen.value = false;
 }

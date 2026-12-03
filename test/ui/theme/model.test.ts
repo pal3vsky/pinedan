@@ -11,6 +11,7 @@ import {
   hexColor,
   isGoogleFont,
   openTheme,
+  refreshTheme,
   pixels,
   resolvedPixels,
   previewToken,
@@ -213,6 +214,28 @@ describe("model.ts", () => {
       reply({ error: "nope" }, 409);
       await openTheme();
       expect(host.said).toEqual([["nope", true]]);
+    });
+  });
+
+  describe("refreshTheme", () => {
+    it("reloads the values while the panel is open", async () => {
+      themeOpen.value = true;
+      theme.value = { ...sample, tokens: {} } as never;
+      reply(sample);
+      await refreshTheme();
+      expect(theme.value).toEqual(sample as never);
+    });
+
+    it("does nothing while the panel is closed", async () => {
+      await refreshTheme();
+      expect(calls).toEqual([]);
+    });
+
+    it("reports a failed reload", async () => {
+      themeOpen.value = true;
+      reply({ error: "gone" }, 500);
+      await refreshTheme();
+      expect(host.said).toEqual([["gone", true]]);
     });
   });
 
