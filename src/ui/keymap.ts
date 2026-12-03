@@ -9,6 +9,7 @@ export const keymap: { keys: string; title: string }[] = [
   { keys: "E", title: "Toggle edit / browse" },
   { keys: "I", title: "Insert a block" },
   { keys: "D", title: "Duplicate the selected block" },
+  { keys: "M", title: "Move the selected block: then click where it goes" },
   { keys: "Del", title: "Delete the selected block (Backspace too)" },
   { keys: "Alt+↑", title: "Move the selected block up" },
   { keys: "Alt+↓", title: "Move the selected block down" },
@@ -37,6 +38,7 @@ export function keyCommand(event: KeyLike, typing: boolean): string | null {
   if (key === "e") return "mode.toggle";
   if (key === "i") return "structure.insert";
   if (key === "d") return "structure.duplicate";
+  if (key === "m") return "structure.pick";
   if (event.key === "Delete" || event.key === "Backspace") return "structure.delete";
   const device = /^[1-9]$/.test(event.key) ? devices[Number(event.key) - 1] : undefined;
   return device ? `device.${device.id}` : null;

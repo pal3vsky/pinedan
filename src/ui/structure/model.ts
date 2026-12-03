@@ -221,3 +221,33 @@ export function slotLine({ parent, index }: Slot): Line {
   if (before) return { left, width, y: before.bottom + Math.min(8, (box.bottom - before.bottom) / 2) };
   return { left, width, y: box.top + box.height / 2 };
 }
+
+const phrasing = new Set(["A", "SPAN", "B", "I", "EM", "STRONG", "U", "SMALL", "LABEL", "BUTTON", "P", "H1", "H2", "H3", "H4", "H5", "H6", "FIGCAPTION"]);
+
+function rawSlot(tree: BlockNode[], source: Element, target: Element, y: number): Slot | null {
+  if (nodeType(target) !== "raw" || target === source || source.contains(target) || phrasing.has(locatedParent(target)?.tagName ?? "")) return null;
+  const slot = slotOf(target, edgeAt(target, y));
+  if (!slot || isNoop(slot, source)) return null;
+  return insertProblem(tree, slotPlace(slot, source), nodeType(source), idOf(source)) ? null : slot;
+}
+
+export function pickSlot(tree: BlockNode[], source: Element, target: Element, y: number): Slot | null {
+  if (source.contains(target)) return null;
+  for (let at: Element | null = target; at && at.tagName !== "BODY" && at.tagName !== "HTML"; at = locatedParent(at)) {
+    if (locatedParent(at) === locatedParent(source) && isNoop(slotOf(at, edgeAt(at, y))!, source)) return null;
+    const slot = dropSlot(tree, source, at, y) ?? rawSlot(tree, source, at, y);
+    if (slot) return slot;
+  }
+  return null;
+}
+
+export function contextTarget(element: Element | null): HTMLElement | null {
+  const block = actionTarget(element);
+  const image = element?.closest("img");
+  if (image && image.hasAttribute("data-pd") && block && nodeType(block) === "raw") {
+    const link = image.parentElement;
+    const wrapped = link?.tagName === "A" && link.hasAttribute("data-pd") && link.children.length === 1 && !link.textContent?.trim();
+    return wrapped ? link : image;
+  }
+  return block;
+}

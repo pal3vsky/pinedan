@@ -12,6 +12,7 @@ Keys are handled in both the editor shell and the site iframe, so they work wher
 | E | Toggle edit / browse | not typing |
 | I | Insert a block after the selection (opens the insert menu) | not typing, block pages |
 | D | Duplicate the selected block | not typing |
+| M | Move the selected block: the next click in the page says where it goes (Esc cancels) | not typing |
 | Delete / Backspace | Delete the selected block; the toast offers Undo | not typing |
 | Alt+↑ / Alt+↓ (⌥↑ / ⌥↓) | Move the selected block up / down among its siblings | not typing |
 | 1 | Device: Responsive | not typing |
@@ -28,6 +29,8 @@ Inside the palette: type to filter, Up / Down to move, Enter to run, Esc to clos
 Inside a text edit: Enter saves, Esc cancels. Block keys act on the block around the selection (a paragraph in a text block acts on the text block), so after clicking text press Esc once to leave the edit, then D, Delete or Alt+↑.
 
 Header, footer and `main` stay in place: move, duplicate and delete refuse them.
+
+Right-click any block (or an image, even in old markup) for its menu: Move to…, move up/down, duplicate, insert below, grid size, select parent, align, delete. Move to… is the easy way to get an image out of one block and into another: pick it, then click the spot.
 
 Mouse only, no keys: the + between blocks inserts there; "+ Section" at a section edge adds a section; drag a block to reorder it (drop line shows where); drag the bar on the header's bottom edge to resize it, double-click to reset.
 

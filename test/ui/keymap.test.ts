@@ -53,6 +53,7 @@ describe("keymap.ts", () => {
     it("maps block keys when not typing", () => {
       expect(keyCommand(key("i"), false)).toBe("structure.insert");
       expect(keyCommand(key("d"), false)).toBe("structure.duplicate");
+      expect(keyCommand(key("m"), false)).toBe("structure.pick");
       expect(keyCommand(key("Delete"), false)).toBe("structure.delete");
       expect(keyCommand(key("Backspace"), false)).toBe("structure.delete");
       expect(keyCommand(key("Backspace"), true)).toBeNull();
