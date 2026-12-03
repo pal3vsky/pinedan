@@ -50,6 +50,7 @@ const textblockTags = new Set(["P", "H1", "H2", "H3", "LI"]);
 const blockTags = new Set(["P", "H1", "H2", "H3", "UL", "OL"]);
 const aligns: Align[] = ["left", "center", "right"];
 const levels = [1, 2, 3] as const;
+const kept = new Set(["data-pd-selected"]);
 
 const style = `
 [data-pd-richtext]{white-space:pre-wrap;word-wrap:break-word;outline:2px solid #3b82f6!important;outline-offset:2px;cursor:text}
@@ -129,8 +130,8 @@ export function startRichText(element: HTMLElement, options: RichTextOptions): R
     done = true;
     const next = keep ? serialize(editor) : base;
     editor.destroy();
-    for (const name of element.getAttributeNames()) element.removeAttribute(name);
-    for (const [name, value] of originalAttributes) element.setAttribute(name, value);
+    for (const name of element.getAttributeNames()) if (!kept.has(name)) element.removeAttribute(name);
+    for (const [name, value] of originalAttributes) if (!kept.has(name)) element.setAttribute(name, value);
     sheet.remove();
     if (next === base) {
       element.innerHTML = originalInner;

@@ -4,7 +4,7 @@ import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Copy, CornerLef
 import type { Align } from "../../kit/templates.ts";
 import { runCommand } from "../commands.ts";
 import { formatKeys } from "../keymap.ts";
-import { select } from "../selection.ts";
+import { editingText, select } from "../selection.ts";
 import { Icon } from "../shell/icon.tsx";
 import { mac } from "../shell/palette.tsx";
 import { aligns, canAlign, currentAlign, currentSpacing, spacings } from "../layout/align.ts";
@@ -293,7 +293,7 @@ export function StructureOverlay({ enabled }: { enabled: boolean }) {
   const kit = !!document && isKitPage(document);
   const line = dropLine.value;
   const header = kit ? document!.querySelector<HTMLElement>("header[data-block=band][data-role=header]") : null;
-  const bar = frame && element?.isConnected && !dragging.value ? barPlacement(element, frame) : null;
+  const bar = frame && element?.isConnected && !dragging.value && !editingText.value ? barPlacement(element, frame) : null;
   return (
     <>
       {enabled && frame && (

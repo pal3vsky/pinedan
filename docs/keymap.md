@@ -9,7 +9,7 @@ Keys are handled in both the editor shell and the site iframe, so they work wher
 | Cmd+K / Ctrl+K | Open or close the command palette | always, even mid-edit (the edit is saved) |
 | Cmd+/ / Ctrl+/ | Show every keyboard shortcut (also the ? button, top right) | always |
 | Cmd+Z / Ctrl+Z | Undo the last saved edit | not typing; inside a text edit the browser's own undo runs |
-| Esc | Select the parent block; from `body`, deselect | not typing; inside a text edit Esc cancels the edit and keeps the selection |
+| Esc | Select the parent block; from `body`, deselect | not typing; inside a text edit the first Esc cancels the edit and keeps the text block selected, the next Esc selects its parent |
 | E | Toggle edit / browse | not typing |
 | I | Insert a block after the selection (opens the insert menu) | not typing, block pages |
 | D | Duplicate the selected block | not typing |
@@ -22,7 +22,9 @@ Keys are handled in both the editor shell and the site iframe, so they work wher
 | 5 | Device: Pixel 9 (412×924) | not typing |
 | ? | Show the shortcut list | not typing |
 
-"Typing" means focus is in an input, textarea, select or contenteditable element.
+"Typing" means focus is in an input, textarea, select or contenteditable element. A key the focused editor already handled (Tiptap's Esc, Enter in a single paragraph) never also runs the editor command, even though the edit has closed by the time the key reaches the shell.
+
+Clicking text selects the whole text block (the container of its paragraphs, headings and lists) and edits it in place; the selection ring stays on it during and after the edit.
 
 Inside the palette: type to filter, Up / Down to move, Enter to run, Esc to close.
 

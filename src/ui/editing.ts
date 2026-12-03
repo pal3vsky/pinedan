@@ -1,6 +1,7 @@
 import { api, fileOf, type EditBody } from "./api.ts";
 import { showFormatBar, type FormatBar } from "./richtext/bar.ts";
 import { richTextTarget, startRichText, type RichText } from "./richtext/richtext.ts";
+import { editingText } from "./selection.ts";
 
 export type EditingEvents = {
   onSaved: (message: string) => void;
@@ -73,13 +74,14 @@ export function attachEditing(document: Document, events: EditingEvents): Editin
   const setHover = (element: HTMLElement | null) => {
     hovered?.removeAttribute("data-pd-hover");
     hovered = element;
-    if (element && element !== editing?.element) element.setAttribute("data-pd-hover", "");
+    if (element && element !== editing?.element && element !== rich?.handle.element) element.setAttribute("data-pd-hover", "");
   };
 
   const finish = async (keep: boolean) => {
     if (!editing) return;
     const { element, original, html } = editing;
     editing = null;
+    if (editingText.peek() === element) editingText.value = null;
     element.removeAttribute("contenteditable");
     element.removeAttribute("data-pd-editing");
     const texts = textsOf(element);
@@ -97,6 +99,7 @@ export function attachEditing(document: Document, events: EditingEvents): Editin
     if (!rich) return;
     const current = rich;
     rich = null;
+    if (editingText.peek() === current.handle.element) editingText.value = null;
     current.bar?.remove();
     current.handle.commit();
   };
@@ -109,6 +112,7 @@ export function attachEditing(document: Document, events: EditingEvents): Editin
         rich.bar?.remove();
         rich = null;
       }
+      if (editingText.peek() === element) editingText.value = null;
     };
     const handle = startRichText(element, {
       at: { x, y },
@@ -129,6 +133,7 @@ export function attachEditing(document: Document, events: EditingEvents): Editin
       },
     });
     rich = { handle, bar: events.frame ? showFormatBar(handle, events.frame) : null };
+    editingText.value = element;
   };
 
   const begin = (element: HTMLElement, x: number, y: number) => {
@@ -136,6 +141,7 @@ export function attachEditing(document: Document, events: EditingEvents): Editin
     editing = { element, original: textsOf(element), html: element.innerHTML };
     element.setAttribute("contenteditable", "true");
     element.setAttribute("data-pd-editing", "");
+    editingText.value = element;
     element.focus();
     const caret = document.caretPositionFromPoint?.(x, y);
     if (caret) document.getSelection()?.collapse(caret.offsetNode, caret.offset);

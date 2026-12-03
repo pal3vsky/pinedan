@@ -2,6 +2,8 @@ import { signal } from "@preact/signals";
 
 export const selected = signal<HTMLElement | null>(null);
 
+export const editingText = signal<HTMLElement | null>(null);
+
 export function select(element: HTMLElement | null) {
   const previous = selected.peek();
   if (previous === element) return;

@@ -128,6 +128,14 @@ describe("richtext.ts", () => {
       expect(element.ownerDocument.querySelector("style[data-pinedan]")).toBeNull();
     });
 
+    it("leaves the selection ring that was set during the edit", () => {
+      const { element, handle } = begin(column);
+      element.setAttribute("data-pd-selected", "");
+      handle.cancel();
+      expect(element.hasAttribute("data-pd-selected")).toBe(true);
+      expect(element.hasAttribute("contenteditable")).toBe(false);
+    });
+
     it("commits on blur with the new inner html and the editor's view of the original", async () => {
       const { element, handle, outcome } = begin(column);
       selectText(handle, "lasers");

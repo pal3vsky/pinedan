@@ -22,7 +22,7 @@ import { connect, trackRequests } from "../structure/ops.ts";
 import { StructureOverlay } from "../structure/overlay.tsx";
 import { Icon } from "./icon.tsx";
 import { Palette, mac, paletteMode, togglePalette } from "./palette.tsx";
-import { registerTheme } from "../theme/model.ts";
+import { refreshTheme, registerTheme } from "../theme/model.ts";
 import { ThemeButton } from "../theme/theme.tsx";
 
 type Mode = "edit" | "browse";
@@ -132,6 +132,7 @@ async function undo() {
     else openPage(result.file);
     void refreshDiff();
     void loadTabs();
+    void refreshTheme();
   } catch (error) {
     say((error as Error).message, true);
   }
@@ -273,7 +274,7 @@ function App() {
 
 function hotkey(event: KeyboardEvent) {
   const id = keyCommand(event, isTyping(event.target));
-  if (!id) return;
+  if (!id || (event.defaultPrevented && id !== "palette.toggle")) return;
   event.preventDefault();
   if (id === "palette.toggle") togglePalette();
   else runCommand(id);
