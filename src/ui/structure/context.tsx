@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "preact/hooks";
+import { useLayoutEffect, useRef } from "preact/hooks";
 import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Copy, CornerLeftUp, Grid3x3, Move, Plus, Trash2, type IconNode } from "lucide";
 import type { Align } from "../../kit/templates.ts";
 import { formatKeys } from "../keymap.ts";
@@ -37,7 +37,7 @@ function Item({ icon, label, keys, onClick }: { icon: IconNode; label: string; k
 export function ContextMenu() {
   const current = contextMenu.value;
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!current) return;
     const away = (event: MouseEvent) => !box.current?.contains(event.target as Node) && close();
     const key = (event: KeyboardEvent) => {
@@ -108,7 +108,7 @@ export function ContextMenu() {
 
 export function PickBanner() {
   const source = picking.value;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!source) return;
     const key = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
