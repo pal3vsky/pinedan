@@ -280,6 +280,10 @@ function insertion(html: string, elements: Element[], place: Place, moving?: Ele
   if (voidTags.has(target.tagName)) throw new SourceError(`cannot insert into <${target.tagName}>`);
   const contentStart = location.startTag!.endOffset;
   const contentEnd = location.endTag?.startOffset ?? location.endOffset;
+  if (contentStart === contentEnd && location.endTag && startsLine(html, start) && endsLine(html, end)) {
+    const indent = indentAt(html, start);
+    return { at: contentStart, indent: indent + indentUnit(html), inline: false, prefix: "\n", suffix: `\n${indent}` };
+  }
   const children = target.childNodes.filter((node): node is Element => located(node) && node !== moving);
   const gap = (from: number, to: number) => {
     const text = moving ? cutOut(html, from, to, rangeOf(moving)) : html.slice(from, to);

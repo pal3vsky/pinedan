@@ -123,7 +123,7 @@ try {
   }
   html = await file();
   check((html.match(/<div data-block="text"><p>New text<\/p><\/div>/g) ?? []).length === 2, "two text blocks were inserted into cells");
-  check(html.includes('<div data-block="cell"><div data-block="text"><p>New text</p></div></div>'), "text lands inside the first cells");
+  check(html.includes('      <div data-block="cell">\n        <div data-block="text"><p>New text</p></div>\n      </div>'), "text lands indented on its own line inside the cell");
   await shot("06-text-in-cells");
 
   async function openCellMenu(index: number) {
