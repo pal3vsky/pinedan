@@ -7,6 +7,10 @@ import { registerCommand, runCommand } from "../commands.ts";
 import { devices, fitDevice, fitLabel, type Device } from "../devices.ts";
 import { formatKeys, isTyping, keyCommand } from "../keymap.ts";
 import { ancestry, crumbLabel, select, selectParent, selected } from "../selection.ts";
+import { attachStructure } from "../structure/attach.ts";
+import { registerStructureCommands } from "../structure/commands.ts";
+import { connect, trackRequests } from "../structure/ops.ts";
+import { StructureOverlay } from "../structure/overlay.tsx";
 import { Icon } from "./icon.tsx";
 import { Palette, mac, togglePalette } from "./palette.tsx";
 
@@ -79,6 +83,7 @@ function frameLoaded() {
   });
   editing.setEnabled(mode.value === "edit");
   select(keep && mode.value === "edit" ? document.querySelector<HTMLElement>(`[data-pd="${keep}"]`) : null);
+  attachStructure(document);
   document.addEventListener("keydown", hotkey);
 }
 
@@ -179,6 +184,7 @@ function Stage() {
           style={responsive ? {} : { width: `${fit.width}px`, height: `${fit.height}px`, transform: `scale(${fit.scale})` }}
         />
       </div>
+      <StructureOverlay enabled={mode.value === "edit"} />
     </main>
   );
 }
@@ -255,6 +261,9 @@ effect(() => {
     registerCommand({ id: `page.open.${name}`, title: name, section: "Page", keywords: ["go", "open"], run: () => openPage(name) });
 });
 
+trackRequests();
+connect({ say, changed: () => void refreshDiff() });
+registerStructureCommands();
 addEventListener("keydown", hotkey);
 
 render(<App />, document.getElementById("app")!);

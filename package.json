@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@atlaskit/pragmatic-drag-and-drop": "^4.0.0",
     "@preact/signals": "^2.11.4",
     "entities": "^9.0.0",
     "lucide": "^1.86.0",

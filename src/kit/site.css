@@ -78,6 +78,10 @@
   font-size: var(--text-sm);
 }
 
+:where([data-block="band"][data-space="s"]) { padding-block: var(--space-3); }
+:where([data-block="band"][data-space="m"]) { padding-block: var(--space-5); }
+:where([data-block="band"][data-space="l"]) { padding-block: var(--space-6); }
+
 :where([data-inner], [data-block="cell"]) {
   display: flex;
   flex-direction: column;

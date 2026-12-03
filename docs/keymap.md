@@ -10,6 +10,10 @@ Keys are handled in both the editor shell and the site iframe, so they work wher
 | Cmd+Z / Ctrl+Z | Undo the last saved edit | not typing; inside a text edit the browser's own undo runs |
 | Esc | Select the parent block; from `body`, deselect | not typing; inside a text edit Esc cancels the edit and keeps the selection |
 | E | Toggle edit / browse | not typing |
+| I | Insert a block after the selection (opens the insert menu) | not typing, block pages |
+| D | Duplicate the selected block | not typing |
+| Delete / Backspace | Delete the selected block; the toast offers Undo | not typing |
+| Alt+↑ / Alt+↓ (⌥↑ / ⌥↓) | Move the selected block up / down among its siblings | not typing |
 | 1 | Device: Responsive | not typing |
 | 2 | Device: Desktop 16:9 (1920×1080) | not typing |
 | 3 | Device: Laptop (1366×768) | not typing |
@@ -21,7 +25,11 @@ Keys are handled in both the editor shell and the site iframe, so they work wher
 
 Inside the palette: type to filter, Up / Down to move, Enter to run, Esc to close.
 
-Inside a text edit: Enter saves, Esc cancels.
+Inside a text edit: Enter saves, Esc cancels. Block keys act on the block around the selection (a paragraph in a text block acts on the text block), so after clicking text press Esc once to leave the edit, then D, Delete or Alt+↑.
+
+Header, footer and `main` stay in place: move, duplicate and delete refuse them.
+
+Mouse only, no keys: the + between blocks inserts there; "+ Section" at a section edge adds a section; drag a block to reorder it (drop line shows where); drag the bar on the header's bottom edge to resize it, double-click to reset.
 
 No redo: the server keeps an undo stack only, so Cmd+Shift+Z is left to the browser.
 
