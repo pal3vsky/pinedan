@@ -1,9 +1,13 @@
 import { api, fileOf, type EditBody } from "./api.ts";
+import { showFormatBar, type FormatBar } from "./richtext/bar.ts";
+import { richTextTarget, startRichText, type RichText } from "./richtext/richtext.ts";
 
 export type EditingEvents = {
   onSaved: (message: string) => void;
   onError: (message: string) => void;
   onSelect?: (element: HTMLElement | null) => void;
+  onReload?: () => void;
+  frame?: HTMLIFrameElement;
 };
 
 export type Editing = {
@@ -51,6 +55,7 @@ export function attachEditing(document: Document, events: EditingEvents): Editin
   let enabled = true;
   let hovered: HTMLElement | null = null;
   let editing: { element: HTMLElement; original: string[]; html: string } | null = null;
+  let rich: { handle: RichText; bar: FormatBar | null } | null = null;
 
   const save = async (edit: EditBody) => {
     const root = document.documentElement;
@@ -88,6 +93,44 @@ export function attachEditing(document: Document, events: EditingEvents): Editin
     if (!(await save({ kind: "texts", id: Number(element.dataset.pd), texts }))) revert();
   };
 
+  const endRich = () => {
+    if (!rich) return;
+    const current = rich;
+    rich = null;
+    current.bar?.remove();
+    current.handle.commit();
+  };
+
+  const beginRich = (element: HTMLElement, x: number, y: number) => {
+    setHover(null);
+    const id = Number(element.dataset.pd);
+    const close = () => {
+      if (rich?.handle.element === element) {
+        rich.bar?.remove();
+        rich = null;
+      }
+    };
+    const handle = startRichText(element, {
+      at: { x, y },
+      onCancel: close,
+      onCommit: async (inner, base) => {
+        close();
+        if (inner === base) return;
+        const root = document.documentElement;
+        try {
+          const result = await api.inner({ file: fileOf(document.location), hash: root.dataset.pdHash!, id, inner, base });
+          root.dataset.pdHash = result.hash;
+          events.onSaved("Saved");
+          if (result.reload) events.onReload?.();
+        } catch (error) {
+          events.onError((error as Error).message);
+          events.onReload?.();
+        }
+      },
+    });
+    rich = { handle, bar: events.frame ? showFormatBar(handle, events.frame) : null };
+  };
+
   const begin = (element: HTMLElement, x: number, y: number) => {
     setHover(null);
     editing = { element, original: textsOf(element), html: element.innerHTML };
@@ -105,12 +148,17 @@ export function attachEditing(document: Document, events: EditingEvents): Editin
       "click",
       (event: MouseEvent) => {
         if (!enabled) return;
+        const target = (event.target as Node | null)?.nodeType === Node.ELEMENT_NODE ? (event.target as Element) : null;
+        const richBlock = target ? richTextTarget(target) : null;
+        if (rich && richBlock === rich.handle.element) return;
         event.preventDefault();
-        const block = editableBlock(event.target);
+        const block = richBlock?.hasAttribute("data-pd") ? null : editableBlock(event.target);
         if (block && block === editing?.element) return;
+        endRich();
         void finish(true);
-        if (block) begin(block, event.clientX, event.clientY);
-        events.onSelect?.(block ?? locatedElement(event.target));
+        if (richBlock?.hasAttribute("data-pd")) beginRich(richBlock, event.clientX, event.clientY);
+        else if (block) begin(block, event.clientX, event.clientY);
+        events.onSelect?.((richBlock?.hasAttribute("data-pd") ? richBlock : null) ?? block ?? locatedElement(event.target));
       },
     ],
     [
@@ -148,11 +196,13 @@ export function attachEditing(document: Document, events: EditingEvents): Editin
       enabled = next;
       if (!next) {
         setHover(null);
+        endRich();
         void finish(true);
       }
     },
     save,
     detach() {
+      endRich();
       for (const [type, listener] of listeners) document.removeEventListener(type, listener, true);
       sheet.remove();
     },

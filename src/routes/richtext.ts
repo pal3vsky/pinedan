@@ -1,17 +1,19 @@
 import { replaceInner } from "../core/inner.ts";
 import type { Site } from "../core/site.ts";
-import { SourceError, hashSource, locatedElements } from "../core/source.ts";
+import { SourceError, locatedElements } from "../core/source.ts";
 
 export type InnerEdit = { file: string; hash: string; id: number; inner: string; base?: string };
 
 export type InnerResult = { file: string; hash: string; reload: boolean };
 
 export async function applyInner(site: Site, { file, hash, id, inner, base }: InnerEdit): Promise<InnerResult> {
-  const before = await site.read(file);
-  if (hashSource(before) !== hash) throw new SourceError("file changed on disk, reload the page");
-  const after = replaceInner(before, id, inner, base);
-  if (after !== before) await Bun.write(site.resolve(file), after);
-  return { file, hash: hashSource(after), reload: locatedElements(after).length !== locatedElements(before).length };
+  let reload = false;
+  const result = await site.transform(file, hash, (before) => {
+    const after = replaceInner(before, id, inner, base);
+    reload = locatedElements(after).length !== locatedElements(before).length;
+    return after;
+  });
+  return { ...result, reload };
 }
 
 export function routes(site: Site): Record<string, Partial<Record<"GET" | "POST", (req: Request) => Promise<Response>>>> {

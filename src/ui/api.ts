@@ -25,6 +25,12 @@ export const api = {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ file, hash, changes }),
     }),
+  inner: (edit: { file: string; hash: string; id: number; inner: string; base: string }) =>
+    send<{ file: string; hash: string; reload: boolean }>("inner", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(edit),
+    }),
   undo: () => send<EditResult | null>("undo", { method: "POST" }),
 };
 

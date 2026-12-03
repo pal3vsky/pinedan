@@ -1,14 +1,15 @@
 import { render } from "preact";
 import { effect, signal } from "@preact/signals";
-import { ChevronDown, Command as CommandIcon, GitCompare, Laptop, Maximize2, Monitor, MousePointer2, Pencil, Smartphone, TabletSmartphone, Undo2, type IconNode } from "lucide";
+import { ChevronDown, CircleHelp, Command as CommandIcon, GitCompare, Laptop, Maximize2, Monitor, MousePointer2, Pencil, Smartphone, TabletSmartphone, Undo2, type IconNode } from "lucide";
 import { api, fileOf } from "../api.ts";
 import { attachEditing, type Editing } from "../editing.ts";
 import { registerCommand, runCommand } from "../commands.ts";
 import { devices, fitDevice, fitLabel, type Device } from "../devices.ts";
+import { describeControl, describeTarget, hint } from "../hint.ts";
 import { formatKeys, isTyping, keyCommand } from "../keymap.ts";
 import { ancestry, crumbLabel, select, selectParent, selected } from "../selection.ts";
 import { Icon } from "./icon.tsx";
-import { Palette, mac, togglePalette } from "./palette.tsx";
+import { Palette, mac, paletteMode, togglePalette } from "./palette.tsx";
 
 type Mode = "edit" | "browse";
 
@@ -76,10 +77,17 @@ function frameLoaded() {
     },
     onError: (text) => say(text, true),
     onSelect: select,
+    onReload: reloadPage,
+    frame: frame ?? undefined,
   });
   editing.setEnabled(mode.value === "edit");
   select(keep && mode.value === "edit" ? document.querySelector<HTMLElement>(`[data-pd="${keep}"]`) : null);
   document.addEventListener("keydown", hotkey);
+document.addEventListener("mouseover", (event) => (hint.value = (event.target as Node).nodeType === 1 ? describeControl(event.target as Element) : ""));
+  document.addEventListener("mouseover", (event) => {
+    hint.value = mode.peek() === "edit" && (event.target as Node).nodeType === 1 ? describeTarget(event.target as Element) : "";
+  });
+  document.addEventListener("mouseleave", () => (hint.value = ""));
 }
 
 function setMode(next: Mode) {
@@ -109,10 +117,10 @@ function tip(title: string, keys?: string) {
   return keys ? `${title} (${formatKeys(keys, mac)})` : title;
 }
 
-function IconButton({ icon, label, keys, on, onClick, badge }: { icon: IconNode; label: string; keys?: string; on?: boolean; onClick: () => void; badge?: number }) {
+function IconButton({ icon, label, keys, on, onClick, badge, help }: { icon: IconNode; label: string; keys?: string; on?: boolean; onClick: () => void; badge?: number; help?: string }) {
   const title = tip(label, keys);
   return (
-    <button class={`icon ${on ? "on" : ""}`} title={title} aria-label={title} aria-pressed={on} onClick={onClick}>
+    <button class={`icon ${on ? "on" : ""}`} title={title} aria-label={title} aria-pressed={on} data-help={help ? `${title}: ${help}` : title} onClick={onClick}>
       <Icon node={icon} />
       {badge ? <span class="badge">{badge}</span> : null}
     </button>
@@ -138,8 +146,8 @@ function Toolbar() {
           <Icon node={ChevronDown} size={14} />
         </label>
         <div class="group">
-          <IconButton icon={Pencil} label="Edit" keys="E" on={mode.value === "edit"} onClick={() => setMode("edit")} />
-          <IconButton icon={MousePointer2} label="Browse" keys="E" on={mode.value === "browse"} onClick={() => setMode("browse")} />
+          <IconButton icon={Pencil} label="Edit" keys="E" help="click things on the page to select and change them" on={mode.value === "edit"} onClick={() => setMode("edit")} />
+          <IconButton icon={MousePointer2} label="Browse" keys="E" help="use the site normally; links work" on={mode.value === "browse"} onClick={() => setMode("browse")} />
         </div>
       </div>
       <div class="group devices">
@@ -148,15 +156,17 @@ function Toolbar() {
             icon={deviceIcons[each.id]!}
             label={each.width ? `${each.name} ${each.width}×${each.height}` : each.name}
             keys={String(index + 1)}
+            help={each.width ? "preview the page at this screen size" : "preview at whatever size the window is"}
             on={device.value.id === each.id}
             onClick={() => (device.value = each)}
           />
         ))}
       </div>
       <div class="bar-right">
-        <IconButton icon={Undo2} label="Undo" keys="Mod+Z" onClick={undo} />
-        <IconButton icon={GitCompare} label="Changes" on={showDiff.value} badge={files.length} onClick={() => (showDiff.value = !showDiff.value)} />
-        <IconButton icon={CommandIcon} label="Commands" keys="Mod+K" onClick={() => togglePalette()} />
+        <IconButton icon={Undo2} label="Undo" keys="Mod+Z" help="take back the last saved change" onClick={undo} />
+        <IconButton icon={GitCompare} label="Changes" help="show exactly what changed in the files since the last publish" on={showDiff.value} badge={files.length} onClick={() => (showDiff.value = !showDiff.value)} />
+        <IconButton icon={CommandIcon} label="Commands" keys="Mod+K" help="search every action by name" onClick={() => togglePalette()} />
+        <IconButton icon={CircleHelp} label="Keyboard shortcuts" keys="Mod+/" help="every key the editor understands" on={paletteMode.value === "help"} onClick={() => togglePalette("help")} />
       </div>
     </header>
   );
@@ -202,6 +212,7 @@ function Status() {
           <span class="muted">{mode.value === "edit" ? "Click a block to select it" : "Browsing"}</span>
         )}
       </nav>
+      <span class="hint" aria-live="polite">{hint.value}</span>
       <span class="size">{fitLabel(fitDevice(device.value, stageSize.value))}</span>
     </footer>
   );
@@ -256,6 +267,7 @@ effect(() => {
 });
 
 addEventListener("keydown", hotkey);
+document.addEventListener("mouseover", (event) => (hint.value = (event.target as Node).nodeType === 1 ? describeControl(event.target as Element) : ""));
 
 render(<App />, document.getElementById("app")!);
 pages.value = await api.pages();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { Window } from "happy-dom";
-import { formatKeys, isTyping, keyCommand, keymap, type KeyLike } from "../../src/ui/keymap.ts";
+import { formatKeys, groupKeymap, isTyping, keyCommand, keymap, type KeyLike } from "../../src/ui/keymap.ts";
 
 function key(key: string, modifiers: Partial<KeyLike> = {}): KeyLike {
   return { key, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, ...modifiers };
@@ -44,6 +44,11 @@ describe("keymap.ts", () => {
         expect(keyCommand(chord, false)).toBeNull();
     });
 
+    it("opens the shortcut list with Cmd+/ or Ctrl+/, even while typing", () => {
+      expect(keyCommand(key("/", { metaKey: true }), true)).toBe("help.show");
+      expect(keyCommand(key("/", { ctrlKey: true }), false)).toBe("help.show");
+    });
+
     it("maps single keys when not typing", () => {
       expect(keyCommand(key("Escape"), false)).toBe("selection.parent");
       expect(keyCommand(key("e"), false)).toBe("mode.toggle");
@@ -80,6 +85,23 @@ describe("keymap.ts", () => {
     it("uses Ctrl elsewhere", () => {
       expect(formatKeys("Mod+Z", false)).toBe("Ctrl+Z");
       expect(formatKeys("Esc", false)).toBe("Esc");
+    });
+  });
+  describe("groupKeymap", () => {
+    it("keeps entries in order under their group", () => {
+      const groups = groupKeymap([
+        { keys: "a", title: "A", group: "One" },
+        { keys: "b", title: "B", group: "Two" },
+        { keys: "c", title: "C", group: "One" },
+      ]);
+      expect(groups.map(([group, entries]) => [group, entries.map((entry) => entry.keys)])).toEqual([
+        ["One", ["a", "c"]],
+        ["Two", ["b"]],
+      ]);
+    });
+
+    it("groups every shipped shortcut", () => {
+      expect(groupKeymap(keymap).map(([group]) => group)).toEqual(["Anywhere", "Editor", "Editing text", "Command palette"]);
     });
   });
 });

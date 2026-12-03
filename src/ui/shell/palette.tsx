@@ -1,7 +1,7 @@
 import { signal } from "@preact/signals";
 import { useEffect, useRef } from "preact/hooks";
 import { commands, searchCommands, type Command } from "../commands.ts";
-import { formatKeys, keymap } from "../keymap.ts";
+import { formatKeys, groupKeymap, keymap } from "../keymap.ts";
 
 export type PaletteMode = "commands" | "help";
 
@@ -24,14 +24,21 @@ function Keys({ keys }: { keys: string }) {
 
 function Help() {
   return (
-    <ul class="palette-list" role="list">
-      {keymap.map((entry) => (
-        <li class="palette-item static">
-          <span class="title">{entry.title}</span>
-          <Keys keys={entry.keys} />
-        </li>
+    <div class="palette-list help">
+      {groupKeymap(keymap).map(([group, entries]) => (
+        <section>
+          <h3 class="palette-group">{group}</h3>
+          <ul role="list">
+            {entries.map((entry) => (
+              <li class="palette-item static">
+                <span class="title">{entry.title}</span>
+                <Keys keys={entry.keys} />
+              </li>
+            ))}
+          </ul>
+        </section>
       ))}
-    </ul>
+    </div>
   );
 }
 

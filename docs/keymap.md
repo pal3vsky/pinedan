@@ -1,12 +1,13 @@
 # Keymap
 
-pinedan binds as few keys as possible so it never fights the browser, the OS or extensions. The only modifier chords are the palette and undo; everything else is a single key that only fires when you are not typing.
+pinedan binds as few keys as possible so it never fights the browser, the OS or extensions. The only editor modifier chords are the palette (Cmd+K), the shortcut list (Cmd+/) and undo; everything else is a single key that only fires when you are not typing.
 
 Keys are handled in both the editor shell and the site iframe, so they work wherever focus is.
 
 | Keys | Does | When |
 |---|---|---|
 | Cmd+K / Ctrl+K | Open or close the command palette | always, even mid-edit (the edit is saved) |
+| Cmd+/ / Ctrl+/ | Show every keyboard shortcut (also the ? button, top right) | always |
 | Cmd+Z / Ctrl+Z | Undo the last saved edit | not typing; inside a text edit the browser's own undo runs |
 | Esc | Select the parent block; from `body`, deselect | not typing; inside a text edit Esc cancels the edit and keeps the selection |
 | E | Toggle edit / browse | not typing |
@@ -21,10 +22,12 @@ Keys are handled in both the editor shell and the site iframe, so they work wher
 
 Inside the palette: type to filter, Up / Down to move, Enter to run, Esc to close.
 
-Inside a text edit: Enter saves, Esc cancels.
+Inside a text edit (rich text, Tiptap): Cmd+B bold, Cmd+I italic, Cmd+U underline, Shift+Enter line break, Enter new paragraph (in a single paragraph Enter saves), clicking outside saves, Esc cancels, Cmd+Z / Cmd+Shift+Z undo and redo typing. These are the editor library's standard text shortcuts, active only while editing text.
+
+The footer's middle section is the helper zone: hovering any control or block says what it is and what clicking does.
 
 No redo: the server keeps an undo stack only, so Cmd+Shift+Z is left to the browser.
 
 ## Adding keys
 
-`src/ui/keymap.ts` maps a key event to a command id (`keyCommand`); the command itself lives in the registry (`registerCommand` in `src/ui/commands.ts`). Add a row to `keymap` there so it appears in the `?` list, and to this file. Do not add Cmd/Ctrl+letter chords.
+`src/ui/keymap.ts` maps a key event to a command id (`keyCommand`); the command itself lives in the registry (`registerCommand` in `src/ui/commands.ts`). Add a row (with its group) to `keymap` there so it appears in the shortcut list, and to this file. Do not add Cmd/Ctrl+letter chords.
