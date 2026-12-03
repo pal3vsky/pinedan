@@ -6,19 +6,22 @@
   "dependencies": {
     "@preact/signals": "^2.11.4",
     "entities": "^9.0.0",
+    "lucide": "^1.86.0",
     "magic-string": "^1.4.5",
     "parse5": "^8.1.1",
     "preact": "^11.2.0"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
-    "happy-dom": "^21.0.4"
+    "happy-dom": "^21.0.4",
+    "playwright-core": "^1.65.2"
   },
   "bin": {
     "pinedan": "src/cli.ts"
   },
   "scripts": {
     "dev": "bun --watch src/cli.ts",
-    "test": "bun test --coverage"
+    "test": "bun test --coverage",
+    "e2e": "bun test/e2e/shell.e2e.ts"
   }
 }
