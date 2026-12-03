@@ -13,10 +13,12 @@ export const keymap: KeyEntry[] = [
   { keys: "E", title: "Toggle edit / browse", group: "Editor" },
   { keys: "I", title: "Insert a block", group: "Blocks" },
   { keys: "D", title: "Duplicate the selected block", group: "Blocks" },
+  { keys: "M", title: "Move the selected block: then click where it goes", group: "Blocks" },
   { keys: "Del", title: "Delete the selected block (Backspace too)", group: "Blocks" },
   { keys: "Alt+↑", title: "Move the selected block up", group: "Blocks" },
   { keys: "Alt+↓", title: "Move the selected block down", group: "Blocks" },
   { keys: "Drag", title: "Reorder a block; drag the header's bottom edge to resize it", group: "Blocks" },
+  { keys: "Right-click", title: "Block menu: move to, duplicate, insert, align, delete", group: "Blocks" },
   ...devices.map((device, index) => ({ keys: String(index + 1), title: `Device: ${device.name}`, group: "Editor" })),
   { keys: "Click", title: "Select a block; click text to edit it in place", group: "Editor" },
   { keys: "Mod+B", title: "Bold", group: "Editing text" },
@@ -54,6 +56,7 @@ export function keyCommand(event: KeyLike, typing: boolean): string | null {
   if (key === "e") return "mode.toggle";
   if (key === "i") return "structure.insert";
   if (key === "d") return "structure.duplicate";
+  if (key === "m") return "structure.pick";
   if (event.key === "Delete" || event.key === "Backspace") return "structure.delete";
   const device = /^[1-9]$/.test(event.key) ? devices[Number(event.key) - 1] : undefined;
   return device ? `device.${device.id}` : null;

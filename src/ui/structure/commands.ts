@@ -16,9 +16,10 @@ import {
 import { insertSlot, isKitPage, sectionSlot, slotLine } from "./model.ts";
 import { frameDocument, say } from "./ops.ts";
 import { snippets } from "./snippets.ts";
+import { startPick } from "./pick.ts";
 import { menu, picker } from "./state.ts";
 
-function anchor(document: Document, x: number, y: number) {
+export function anchor(document: Document, x: number, y: number) {
   const frame = document.defaultView?.frameElement as HTMLIFrameElement | null;
   if (!frame) return { x, y };
   const box = frame.getBoundingClientRect();
@@ -57,6 +58,7 @@ export function registerStructureCommands() {
   registerCommand({ id: "structure.section", title: "Insert section", section, keywords: ["add", "band", "new"], run: insertSection });
   registerCommand({ id: "structure.delete", title: "Delete block", section, keywords: ["remove"], shortcut: "Del", run: () => removeBlock() });
   registerCommand({ id: "structure.duplicate", title: "Duplicate block", section, keywords: ["copy", "clone"], shortcut: "D", run: () => duplicateBlock() });
+  registerCommand({ id: "structure.pick", title: "Move to…", section, keywords: ["move", "relocate", "cut", "image", "elsewhere"], shortcut: "M", run: () => startPick() });
   registerCommand({ id: "structure.up", title: "Move block up", section, keywords: ["reorder"], shortcut: "Alt+↑", run: () => moveBlock(-1) });
   registerCommand({ id: "structure.down", title: "Move block down", section, keywords: ["reorder"], shortcut: "Alt+↓", run: () => moveBlock(1) });
   for (const align of aligns)

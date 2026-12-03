@@ -11,6 +11,7 @@ export const menu = signal<Menu | null>(null);
 export const picker = signal<Picker | null>(null);
 export const dropLine = signal<Line | null>(null);
 export const dragging = signal(false);
+export const editable = signal(true);
 
 let queued = false;
 

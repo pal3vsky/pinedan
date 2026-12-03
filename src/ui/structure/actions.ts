@@ -29,7 +29,9 @@ export const target = computed(() => {
 export function labelOf(element: Element): string {
   const type = nodeType(element);
   if (type === "band") return element.getAttribute("data-role") ?? "section";
-  return type === "raw" ? element.tagName.toLowerCase() : blocks[type].label.toLowerCase();
+  if (type !== "raw") return blocks[type].label.toLowerCase();
+  const lone = element.tagName === "IMG" || (element.children.length === 1 && element.children[0]!.tagName === "IMG" && !element.textContent?.trim());
+  return lone ? "image" : element.tagName.toLowerCase();
 }
 
 function current(): HTMLElement | null {

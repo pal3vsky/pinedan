@@ -213,3 +213,25 @@
 .notice-undo { padding: 4px 10px; border-radius: 5px; font-weight: 600; color: var(--bg); }
 .notice-undo:hover, .notice-close:hover { background: color-mix(in srgb, var(--bg) 18%, transparent); }
 .notice-close { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 5px; color: var(--bg); opacity: 0.7; }
+
+.context-menu { width: 220px; }
+.context-title { padding: 6px 8px 4px; font: 600 11px/1 ui-monospace, Menlo, monospace; color: var(--accent); }
+.context-row { display: flex; gap: 2px; padding: 2px 4px; }
+.context-sep { height: 1px; margin: 4px 6px; background: var(--line); }
+.pick-banner {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 21;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 12px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: white;
+  box-shadow: var(--shadow);
+}
+.pick-banner button { padding: 4px 10px; border-radius: 5px; color: white; font-weight: 600; }
+.pick-banner button:hover { background: rgba(255, 255, 255, 0.18); }

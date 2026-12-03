@@ -69,6 +69,12 @@ describe("actions.ts", () => {
   });
 
   describe("labelOf", () => {
+    it("calls raw images and lone-image links images", () => {
+      const host = document.createElement("div");
+      host.innerHTML = `<a href="a.jpg"><img src="a.jpg"></a><a href="x">x <img src="b.jpg"></a>`;
+      expect([host.children[0]!, host.querySelector("img")!, host.children[1]!].map(labelOf)).toEqual(["image", "image", "a"]);
+    });
+
     it("names blocks, band roles and raw tags", () => {
       expect([one("header"), one("section"), one("[data-block=grid]"), one("h2")].map(labelOf)).toEqual(["header", "section", "grid", "h2"]);
     });
